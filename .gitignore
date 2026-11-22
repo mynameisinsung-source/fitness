@@ -1,1 +1,4 @@
 workout-app.zip
+node_modules/
+www/
+*.keystore

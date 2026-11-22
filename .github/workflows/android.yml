@@ -1,0 +1,65 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main, 'claude/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install & sync web assets
+        run: |
+          npm ci
+          npm run sync
+
+      - name: Build release APK
+        working-directory: android
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            export KEYSTORE_PATH="$RUNNER_TEMP/release.keystore"
+          else
+            echo "::warning::KEYSTORE_BASE64 secret이 없어 임시 디버그 키로 서명해요. 다음 빌드는 업데이트 설치가 안 될 수 있어요."
+          fi
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk ../workout-log.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: workout-log-apk
+          path: workout-log.apk
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="apk-${{ github.run_number }}"
+          gh release create "$TAG" workout-log.apk \
+            --target "${{ github.sha }}" \
+            --title "운동 기록 APK #${{ github.run_number }}" \
+            --notes "휴대폰에서 workout-log.apk 를 눌러 내려받아 설치하세요. (브랜치: ${{ github.ref_name }})" \
+            --latest

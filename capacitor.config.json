@@ -1,0 +1,8 @@
+{
+  "appId": "io.github.mynameisinsung.workoutlog",
+  "appName": "운동 기록",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  }
+}

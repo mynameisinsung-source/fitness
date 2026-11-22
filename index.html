@@ -142,7 +142,7 @@ td:first-child,th:first-child{text-align:left}
 <script src="vendor/jszip.min.js"></script>
 
 <script>
-const APP_VERSION='1.0.0';
+const APP_VERSION='1.1.0';
 const $=s=>document.querySelector(s);
 const K='workout-log-v1';
 const KEY='anthropic-api-key';
@@ -464,7 +464,16 @@ $('#keysave').onclick=()=>{
   if(v)lsSet(KEY,v);else{try{localStorage.removeItem(KEY)}catch(e){}}
   toast(v?'API 키를 저장했어요':'API 키를 지웠어요');
 };
+const NATIVE=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
+const blobToB64=blob=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(blob)});
 async function saveFile(blob,name){
+  if(NATIVE){
+    /* 안드로이드 앱: 파일을 앱 캐시에 쓰고 공유 시트로 넘겨요 (드라이브·파일·카톡 등에 저장) */
+    const P=window.Capacitor.Plugins,FS=P.Filesystem,SH=P.Share;
+    const w=await FS.writeFile({path:name,data:await blobToB64(blob),directory:'CACHE'});
+    try{await SH.share({title:name,files:[w.uri],dialogTitle:'백업 파일 저장'});return true}
+    catch(e){if(/cancel/i.test(String(e&&e.message)))return false;throw e}
+  }
   const file=new File([blob],name,{type:blob.type||'application/zip'});
   /* 모바일(특히 iOS 홈 화면 앱)은 공유 시트로 '파일에 저장'하는 게 가장 확실해요 */
   if(navigator.canShare&&navigator.canShare({files:[file]})&&/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)){
@@ -558,7 +567,7 @@ $('#ver').textContent='운동 기록 앱 v'+APP_VERSION;
 refreshEx();renderSets();renderRoutine();
 
 /* 오프라인 동작 + 저장소 보호 */
-if('serviceWorker' in navigator)window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})});
+if(!NATIVE&&'serviceWorker' in navigator)window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})});
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 </script>
 </body>
