@@ -1,6 +1,6 @@
 /* 운동 기록 서비스 워커: 앱 파일을 캐시해 오프라인에서도 열리게 해요.
    앱을 수정해 배포할 때는 VERSION을 올려주세요. */
-const VERSION = 'v1.1.0';
+const VERSION = 'v2.0.0';
 const CACHE = 'workout-' + VERSION;
 const ASSETS = [
   './',
@@ -11,7 +11,51 @@ const ASSETS = [
   'icons/icon-192.png',
   'icons/icon-512.png',
   'icons/icon-maskable-512.png',
-  'icons/apple-touch-icon.png'
+  'icons/apple-touch-icon.png',
+  'ex/0004-0.png',
+  'ex/0004-1.png',
+  'ex/0018-0.png',
+  'ex/0018-1.png',
+  'ex/0020-0.png',
+  'ex/0020-1.png',
+  'ex/0021-0.png',
+  'ex/0021-1.png',
+  'ex/0023-0.png',
+  'ex/0023-1.png',
+  'ex/0024-0.png',
+  'ex/0024-1.png',
+  'ex/0025-0.png',
+  'ex/0025-1.png',
+  'ex/0026-0.png',
+  'ex/0026-1.png',
+  'ex/0035-0.png',
+  'ex/0035-1.png',
+  'ex/0038-0.png',
+  'ex/0038-1.png',
+  'ex/0056-0.png',
+  'ex/0056-1.png',
+  'ex/0061-0.png',
+  'ex/0061-1.png',
+  'ex/0078-0.png',
+  'ex/0078-1.png',
+  'ex/0079-0.png',
+  'ex/0079-1.png',
+  'ex/0081-0.png',
+  'ex/0081-1.png',
+  'ex/0087-0.png',
+  'ex/0087-1.png',
+  'ex/0096-0.png',
+  'ex/0096-1.png',
+  'ex/0175-0.png',
+  'ex/0175-1.png',
+  'ex/0176-0.png',
+  'ex/0176-1.png',
+  'ex/0205-0.png',
+  'ex/0205-1.png',
+  'ex/0214-0.png',
+  'ex/0214-1.png',
+  'ex/0227-0.png',
+  'ex/0227-1.png'
 ];
 
 self.addEventListener('install', e => {
