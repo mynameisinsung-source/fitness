@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "562608813625",
+    "firebase_url": "https://fitness-app-fa5ec-default-rtdb.firebaseio.com",
+    "project_id": "fitness-app-fa5ec",
+    "storage_bucket": "fitness-app-fa5ec.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:562608813625:android:25d031cd51a96758273fe8",
+        "android_client_info": {
+          "package_name": "io.github.mynameisinsung.workoutlog"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "562608813625-er81s9e4aird0ekrq7g44ne5lranege7.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "io.github.mynameisinsung.workoutlog",
+            "certificate_hash": "714cd581d6363c0ca581ae05607bbd6b2684b5d8"
+          }
+        },
+        {
+          "client_id": "562608813625-11c4mcjlhrandlpolcb0ctrgejrtba4f.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAWmKhuyUND8SE14gQwooMAEGIe8D5YohQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "562608813625-11c4mcjlhrandlpolcb0ctrgejrtba4f.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

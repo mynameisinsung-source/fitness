@@ -207,10 +207,10 @@ const md=s=>pad(pd(s).getMonth()+1)+'/'+pad(pd(s).getDate())+'('+dow(s)+')';
 const num=x=>{const v=parseFloat(x);return isNaN(v)?0:v};
 const r2=v=>String(Math.round(v*100)/100);
 const ld=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}};
-const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){toast('저장에 실패했어요. 백업으로 파일을 보관해두세요');return false}};
+const sv=(k,v)=>{try{if(typeof syncStamp==='function')syncStamp(k,v);localStorage.setItem(k,JSON.stringify(v));if(typeof syncSoon==='function')syncSoon(k);return true}catch(e){toast('저장에 실패했어요. 백업으로 파일을 보관해두세요');return false}};
 let tT=0;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('show'),2000)}
-const APP_VERSION='2.0.0';
+const APP_VERSION='2.1.0';
 const K_KEY='anthropic-api-key';
 const keyGet=()=>{try{return localStorage.getItem(K_KEY)||''}catch(e){return ''}};
 const keySet=v=>{try{if(v)localStorage.setItem(K_KEY,v);else localStorage.removeItem(K_KEY)}catch(e){}};
@@ -578,6 +578,7 @@ function vMy(){
   const L=(l,v,a,p)=>`<button class="lrow" data-a="${a}"${p?` data-p="${p}"`:''}><span class="sp">${l}</span><span class="v">${esc(v)}</span>${ic('chev')}</button>`;
   return `<div class="card"><div class="row"><div class="av">${esc((ST.name||'나').slice(0,1))}</div><div class="sp"><div class="h2">${esc(ST.name||'이름 없음')}</div><div class="mu">${esc(sub||'키·몸무게를 입력해보세요')}</div></div><button class="btn sm sub" data-a="pedit">편집</button></div>
 <div class="card" style="margin:12px 0 0;background:var(--sf2)"><div class="mu">목표</div><b>${esc(ST.goal)}</b></div></div>
+${syncCard()}
 ${sec('내 운동 설정')}<div class="card" style="padding:4px 14px">
 ${L('운동 목표',ST.goal,'pedit')}${L('운동 장소',ST.place,'toenv')}${L('운동 가능 시간',ST.mins+'분','pedit')}${L('주 운동 횟수','주 '+ST.perWeek+'회','pedit')}${L('휴식 시간',ST.restSec+'초','pedit')}${L('싫어하는 운동',ST.dislike||'없음','pedit')}</div>
 <div class="card" style="padding:4px 14px">${L('운동 환경','','toenv')}${L('알림 설정','','go','alarm')}${L('운동 강도(RIR) 안내','','go','rir')}${L('백업 / 불러오기','','bak')}${L('AI 질문 설정',keyGet()?'키 저장됨':'꺼짐','keyedit')}</div>
@@ -630,6 +631,100 @@ const backupHtml=()=>`<div class="h2">백업 / 불러오기</div><p class="mu">�
 const keyHtml=()=>`<div class="h2">AI 질문 설정</div><p class="mu">리뷰 탭의 '코치에게 질문하기'는 Anthropic API를 직접 호출해요. 키는 이 기기에만 저장되고 Anthropic 외에는 보내지 않아요. 사용량만큼 API 요금이 청구돼요.</p>
 <label for="apikey">Anthropic API 키</label><input id="apikey" type="password" autocomplete="off" placeholder="sk-ant-..." value="${esc(keyGet())}">
 <button class="btn" data-a="keysave">저장</button><button class="btn ghost" data-a="shx">닫기</button>`;
+
+/* ===== 구글 로그인 · 기기 간 동기화 (안드로이드 앱: Firebase) =====
+   users/{uid} 문서 하나에 logs·reviews·settings·del(지운 기록)을 저장해요.
+   기록마다 u(수정 시각)를 붙여 두고, 합칠 때 더 최근 것을 남겨요. */
+const K_DEL='workout-deleted-v1',K_SYNC='workout-sync-v1';
+let DEL=ld(K_DEL,{});
+let SYNC=Object.assign({at:0,email:'',err:''},ld(K_SYNC,{}));
+let AUTH=null,SYNCING=false,SYNC_AGAIN=false,syncT=0;
+const FB=()=>NATIVE&&window.Capacitor.Plugins.FirebaseAuthentication&&window.Capacitor.Plugins.FirebaseFirestore?window.Capacitor.Plugins:null;
+const lj=l=>JSON.stringify([l.date,l.ex,l.sets,l.note||'']);
+let SNAP=new Map(logs.map(l=>[l.id,lj(l)]));
+let RSNAP=Object.fromEntries(Object.entries(RV).map(([d,r])=>[d,JSON.stringify(Object.assign({},r,{u:0}))]));
+function syncStamp(k,v){
+  const now=Date.now();
+  if(k===K_LOG){
+    const seen=new Set();
+    v.forEach(l=>{seen.add(l.id);const j=lj(l);if(SNAP.get(l.id)!==j){l.u=now;SNAP.set(l.id,j)}});
+    [...SNAP.keys()].forEach(id=>{if(!seen.has(id)){DEL[id]=now;SNAP.delete(id)}});
+    localStorage.setItem(K_DEL,JSON.stringify(DEL));
+  }else if(k===K_RV){
+    Object.entries(v).forEach(([d,r])=>{const j=JSON.stringify(Object.assign({},r,{u:0}));if(RSNAP[d]!==j){r.u=now;RSNAP[d]=j}});
+  }else if(k===K_ST){v.u=now}
+}
+function syncSoon(k){
+  if(![K_LOG,K_RV,K_ST].includes(k)||!AUTH)return;
+  clearTimeout(syncT);syncT=setTimeout(()=>syncNow(),3000);
+}
+const clean=x=>JSON.parse(JSON.stringify(x==null?null:x));
+function mergeData(r){
+  r=r||{};
+  const del=Object.assign({},r.del||{});Object.entries(DEL).forEach(([id,t])=>{if(!del[id]||del[id]<t)del[id]=t});
+  const by=new Map();
+  [...(r.logs||[]),...logs].forEach(l=>{if(!l||!l.id||del[l.id])return;const o=by.get(l.id);if(!o||(l.u||0)>=(o.u||0))by.set(l.id,l)});
+  const rv=Object.assign({},r.reviews||{});
+  Object.entries(RV).forEach(([d,x])=>{if(!rv[d]||(x.u||0)>=(rv[d].u||0))rv[d]=x});
+  let st=ST;if(r.settings&&(r.settings.u||0)>(ST.u||0))st=Object.assign({},ST,r.settings);
+  return{logs:[...by.values()].sort((a,b)=>a.id-b.id),reviews:rv,settings:st,del};
+}
+function applyLocal(m){
+  logs=m.logs;RV=m.reviews;DEL=m.del;
+  ST=Object.assign(ST,m.settings);ST.al=Object.assign({},AL0,ST.al||{});
+  SNAP=new Map(logs.map(l=>[l.id,lj(l)]));
+  RSNAP=Object.fromEntries(Object.entries(RV).map(([d,r])=>[d,JSON.stringify(Object.assign({},r,{u:0}))]));
+  try{localStorage.setItem(K_LOG,JSON.stringify(logs));localStorage.setItem(K_RV,JSON.stringify(RV));localStorage.setItem(K_ST,JSON.stringify(ST));localStorage.setItem(K_DEL,JSON.stringify(DEL))}catch(e){}
+}
+async function syncNow(manual){
+  const P=FB();if(!P||!AUTH)return;
+  if(SYNCING){SYNC_AGAIN=true;return}
+  SYNCING=true;clearTimeout(syncT);
+  try{
+    const ref='users/'+AUTH.uid;
+    const got=await P.FirebaseFirestore.getDocument({reference:ref});
+    const m=mergeData(got&&got.snapshot&&got.snapshot.data);
+    applyLocal(m);
+    await P.FirebaseFirestore.setDocument({reference:ref,data:clean({logs:m.logs,reviews:m.reviews,settings:m.settings,del:m.del,ts:Date.now(),v:1})});
+    SYNC.at=Date.now();SYNC.err='';
+    if(manual)toast('동기화했어요');
+  }catch(e){
+    const msg=String(e&&e.message||e);
+    SYNC.err=/PERMISSION_DENIED|permission/i.test(msg)?'권한 오류: Firestore 보안 규칙을 확인해주세요':/NOT_FOUND|does not exist|database/i.test(msg)?'Firestore 데이터베이스가 아직 없어요':/UNAVAILABLE|offline|network/i.test(msg)?'오프라인이라 나중에 다시 시도해요':msg.slice(0,120);
+    if(manual)toast('동기화하지 못했어요');
+  }
+  try{localStorage.setItem(K_SYNC,JSON.stringify(SYNC))}catch(e){}
+  SYNCING=false;
+  if(['my','home','log','rv'].includes(cur().v)&&$('#sheet').hidden&&!document.activeElement.matches('input,textarea,select'))render();
+  if(SYNC_AGAIN){SYNC_AGAIN=false;syncNow()}
+}
+async function signIn(){
+  const P=FB();if(!P){toast('구글 로그인은 안드로이드 앱에서 쓸 수 있어요');return}
+  try{
+    const r=await P.FirebaseAuthentication.signInWithGoogle();
+    AUTH=r&&r.user?{uid:r.user.uid,email:r.user.email||'',name:r.user.displayName||''}:null;
+    if(!AUTH)throw new Error('no user');
+    SYNC.email=AUTH.email;toast('로그인했어요. 기록을 맞추는 중…');render();await syncNow(true);
+  }catch(e){const m=String(e&&e.message||e);if(!/cancel/i.test(m))toast('로그인하지 못했어요: '+m.slice(0,60));}
+}
+async function signOut(){
+  const P=FB();if(!P)return;
+  try{await syncNow()}catch(e){}
+  try{await P.FirebaseAuthentication.signOut()}catch(e){}
+  AUTH=null;SYNC={at:0,email:'',err:''};try{localStorage.setItem(K_SYNC,JSON.stringify(SYNC))}catch(e){}
+  render();toast('로그아웃했어요. 이 기기의 기록은 그대로 남아 있어요');
+}
+async function initAuth(){
+  const P=FB();if(!P)return;
+  try{const r=await P.FirebaseAuthentication.getCurrentUser();if(r&&r.user){AUTH={uid:r.user.uid,email:r.user.email||'',name:r.user.displayName||''};render();syncNow()}}catch(e){}
+}
+const ago=t=>{if(!t)return '아직 안 함';const m=Math.round((Date.now()-t)/60000);return m<1?'방금 전':m<60?m+'분 전':m<1440?Math.round(m/60)+'시간 전':Math.round(m/1440)+'일 전'};
+function syncCard(){
+  if(!NATIVE)return `<div class="card"><div class="row"><div class="sp"><b>구글 계정 동기화</b><div class="mu">안드로이드 앱에서 구글로 로그인하면 기록이 계정에 저장돼요. PC(웹) 버전은 아직 지원하지 않아요.</div></div></div></div>`;
+  if(!AUTH)return `<div class="card"><b>구글 계정 동기화</b><div class="mu" style="margin-top:2px">로그인하면 기록·리뷰·설정이 구글 계정에 저장돼서, 휴대폰을 바꾸거나 앱을 다시 깔아도 그대로 돌아와요.</div><button class="btn" data-a="gsignin">Google로 로그인</button></div>`;
+  return `<div class="card"><div class="row"><div class="sp"><b>구글 계정 동기화</b><div class="mu">${esc(AUTH.email)}</div><div class="mu">마지막 동기화: ${ago(SYNC.at)}${SYNCING?' · 동기화 중…':''}</div>${SYNC.err?`<div class="mu" style="color:var(--wn)">${esc(SYNC.err)}</div>`:''}</div></div>
+<div class="row" style="gap:8px"><button class="btn sub sp" data-a="gsync">지금 동기화</button><button class="btn ghost sp" data-a="gsignout">로그아웃</button></div></div>`;
+}
 
 /* ===== 앱 전용: AI 질문(Anthropic API) · 파일 저장 ===== */
 async function askClaude(prompt,onText){
@@ -795,6 +890,7 @@ psave:()=>{
 },
 bak:()=>openSheet(backupHtml()),
 keyedit:()=>openSheet(keyHtml()),
+gsignin:()=>signIn(),gsync:()=>syncNow(true),gsignout:()=>signOut(),
 keysave:()=>{const v=$('#apikey').value.trim();keySet(v);closeSheet();render();toast(v?'API 키를 저장했어요':'API 키를 지웠어요')},
 shx:()=>closeSheet(),
 bkdo:async()=>{
@@ -865,7 +961,10 @@ let lastDay=today();
 document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState!=='visible')return;
   if(today()!==lastDay){lastDay=today();VD=new Date().getDay();render()}
+  if(AUTH&&Date.now()-SYNC.at>60000)syncNow();
 });
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&AUTH&&syncT){syncNow()}});
+initAuth();
 if(!NATIVE&&'serviceWorker' in navigator)window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})});
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 </script>
