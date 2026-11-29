@@ -3,7 +3,7 @@ import { rmSync, mkdirSync, cpSync } from 'node:fs';
 const out = 'www';
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out);
-for (const f of ['index.html', 'manifest.webmanifest', 'sw.js', 'vendor', 'icons', 'ex']) {
+for (const f of ['index.html', 'manifest.webmanifest', 'sw.js', 'vendor', 'icons', 'pose']) {
   cpSync(f, `${out}/${f}`, { recursive: true });
 }
 console.log('web assets copied to www/');

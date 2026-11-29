@@ -40,10 +40,11 @@ Claude 아티팩트로 쓰던 운동 기록을 웹 앱(PWA)과 안드로이드 �
 | `sw.js` | 오프라인 캐시 |
 | `vendor/jszip.min.js` | 백업 압축 (JSZip 3.10.1, MIT) |
 | `icons/` | 앱 아이콘 |
-| `ex/` | 운동 동작 그림 |
+| `ex/` | 운동 동작 그림 원본 (선 그림) |
+| `pose/` | 앱에서 쓰는 동작 그림 — `python3 scripts/build_poses.py`로 `ex/`와 `scripts/pose_spec.json`(자극 부위 위치)에서 만들어요 |
 | `android/` | 안드로이드(Capacitor) 프로젝트 — GitHub Actions가 APK를 만들어 Releases에 올려요 |
 
 ## 출처
 
-- 동작 그림: [Everkinetic](https://github.com/everkinetic/data) (CC BY-SA 4.0)
+- 동작 그림: [Everkinetic](https://github.com/everkinetic/data) (CC BY-SA 4.0) — 색을 바꾸고 자극 부위를 칠한 `pose/` 그림도 같은 라이선스(CC BY-SA 4.0)를 따라요
 - 근육 그림: react-body-highlighter (MIT)
