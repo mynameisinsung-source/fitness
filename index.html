@@ -238,7 +238,7 @@ const ld=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?
 const sv=(k,v)=>{try{if(typeof syncStamp==='function')syncStamp(k,v);localStorage.setItem(k,JSON.stringify(v));if(typeof syncSoon==='function')syncSoon(k);return true}catch(e){toast('저장에 실패했어요. 백업으로 파일을 보관해두세요');return false}};
 let tT=0;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('show'),2000)}
-const APP_VERSION='2.3.0';
+const APP_VERSION='2.3.1';
 const K_KEY='anthropic-api-key';
 const keyGet=()=>{try{return localStorage.getItem(K_KEY)||''}catch(e){return ''}};
 const keySet=v=>{try{if(v)localStorage.setItem(K_KEY,v);else localStorage.removeItem(K_KEY)}catch(e){}};

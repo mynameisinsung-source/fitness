@@ -61,7 +61,8 @@ def ell_mask(shape, items):
         x, y = xx - cx, yy - cy
         xr, yr = x * np.cos(ang) + y * np.sin(ang), -x * np.sin(ang) + y * np.cos(ang)
         d = (xr / rx) ** 2 + (yr / ry) ** 2
-        m = np.maximum(m, np.clip((1.25 - d) / 0.5, 0, 1))
+        # 가운데는 진하고 가장자리로 갈수록 부드럽게 옅어져요
+        m = np.maximum(m, np.clip(1.15 - d, 0, 1) ** 0.7)
     return m
 
 def render_spec(path, spec, out=None):
@@ -77,7 +78,7 @@ def render_spec(path, spec, out=None):
     alpha = np.zeros((h, w), np.float32)
     rgb[interior] = BODY
     alpha[interior] = 1
-    for key, col, k in (('s', SEC, 0.9), ('p', PRI, 0.92)):
+    for key, col, k in (('s', SEC, 0.75), ('p', PRI, 0.88)):
         m = ell_mask(a.shape, spec.get(key)) * interior * k
         for c in range(3):
             rgb[..., c] = rgb[..., c] * (1 - m) + col[c] * m
