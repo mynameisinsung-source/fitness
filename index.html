@@ -261,7 +261,7 @@ const ld=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?
 const sv=(k,v)=>{try{if(typeof syncStamp==='function')syncStamp(k,v);localStorage.setItem(k,JSON.stringify(v));if(typeof syncSoon==='function')syncSoon(k);return true}catch(e){toast('저장에 실패했어요. 백업으로 파일을 보관해두세요');return false}};
 let tT=0;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('show'),2000)}
-const APP_VERSION='2.5.0';
+const APP_VERSION='2.5.1';
 const K_KEY='gemini-api-key';
 const K_THEME='workout-theme';
 const ps=p=>document.documentElement.dataset.theme==='light'?p.replace('pose/','pose-light/'):p;
@@ -733,7 +733,7 @@ ${syncCard()}
 <div class="seg" style="margin:0">${[['dark','🌙 다크'],['light','☀️ 라이트'],['system','📱 시스템']].map(t=>`<button class="${themeGet()===t[0]?'on':''}" data-a="theme" data-p="${t[0]}">${t[1]}</button>`).join('')}</div></div>
 ${sec('내 운동 설정')}<div class="card" style="padding:4px 14px">
 ${L('운동 목표',ST.goal,'sedit','goal')}${L('운동 가능 시간',ST.mins+'분','sedit','mins')}${L('주 운동 횟수','주 '+ST.perWeek+'회','sedit','week')}${L('기본 휴식 시간',fmtSec(ST.restSec),'sedit','rest')}${L('싫어하는 운동',ST.dislike||'없음','sedit','dislike')}</div>
-<div class="card" style="padding:4px 14px">${L('운동 환경','','toenv')}${L('알림 설정','','go','alarm')}${L('운동 강도(RIR) 안내','','go','rir')}${L('제미나이 설정',keyGet()?'키 저장됨':'꺼짐','keyedit')}</div>
+<div class="card" style="padding:4px 14px">${L('운동 환경','','toenv')}${L('알림 설정','','go','alarm')}${L('운동 강도(RIR) 안내','','go','rir')}${L('제미나이 설정',keyGet()?'개인 키 사용':'기본 (키 필요 없음)','keyedit')}</div>
 <div class="mu" style="text-align:center">${AUTH?'기록이 구글 계정에 저장되고 있어요.':'구글로 로그인하면 기록이 계정에 저장돼요.'}<br>운동 기록 앱 v${APP_VERSION}<br>동작 그림: Everkinetic (CC BY-SA 4.0) · 근육 그림: react-body-highlighter (MIT)</div>`;
 }
 let ENV=null;
@@ -800,9 +800,9 @@ function seHtml(){
 const backupHtml=()=>`<div class="h2">백업 / 불러오기</div><p class="mu">기록은 이 기기 안에만 저장돼요. 기기를 바꾸거나 앱을 지우기 전에 백업해두세요. 아티팩트·웹·안드로이드 앱 사이에 기록을 옮길 때도 이 파일을 써요.</p>
 <button class="btn" data-a="bkdo">백업하기 (압축 파일 저장)</button><button class="btn sub" data-a="bkimp">불러오기 (백업 파일 선택)</button><button class="btn ghost" data-a="shx">닫기</button>`;
 
-const keyHtml=()=>`<div class="h2">제미나이 설정</div><p class="mu">리뷰 탭의 '제미나이에게 질문'은 Google Gemini API를 직접 호출해요. 키는 이 기기에만 저장되고 Google 외에는 보내지 않아요.</p>
-<div class="card" style="background:var(--sf2)"><b>키 받는 법 (무료)</b><div class="li">aistudio.google.com 에 구글 계정으로 들어가요.</div><div class="li">왼쪽 <b>Get API key → Create API key</b>를 눌러요.</div><div class="li">만들어진 키(AIza로 시작)를 복사해서 아래에 붙여넣어요.</div></div>
-<label for="apikey">Gemini API 키</label><input id="apikey" type="password" autocomplete="off" placeholder="AIza..." value="${esc(keyGet())}">
+const keyHtml=()=>`<div class="h2">제미나이 설정</div><p class="mu">리뷰 탭의 '제미나이에게 질문'은 <b>키 없이 바로</b> 쓸 수 있어요. 앱의 Firebase 프로젝트를 통해 Google Gemini를 불러요.</p>
+<div class="card" style="background:var(--sf2)"><b>개인 API 키 (선택)</b><div class="mu" style="margin-top:4px">무료 한도가 부족하거나 내 Google AI Studio 키로 쓰고 싶을 때만 넣어요. 키는 이 기기에만 저장되고 Google 외에는 보내지 않아요. 비워두면 기본 방식으로 돌아가요.</div></div>
+<label for="apikey">Gemini API 키 (선택)</label><input id="apikey" type="password" autocomplete="off" placeholder="비워두면 키 없이 사용" value="${esc(keyGet())}">
 <button class="btn" data-a="keysave">저장</button><button class="btn ghost" data-a="shx">닫기</button>`;
 
 /* ===== 동작 크게 보기 (시작 ↔ 끝 자세를 부드럽게 반복) ===== */
@@ -926,9 +926,11 @@ const FB=()=>{
   }
   return window.FBWEB||null;
 };
+/* 안드로이드 앱에서는 로그인·저장은 네이티브, 제미나이 질문만 웹 SDK를 써요 */
+const fbAi=async()=>{await loadFbWeb(true);return window.FBWEB&&window.FBWEB.ask?window.FBWEB:null};
 let fbWebP=null;
-function loadFbWeb(){
-  if(NATIVE||window.FBWEB)return Promise.resolve();
+function loadFbWeb(force){
+  if((NATIVE&&!force)||window.FBWEB)return Promise.resolve();
   if(!fbWebP)fbWebP=new Promise(res=>{const s=document.createElement('script');s.src='vendor/firebase-web.js';s.onload=()=>res();s.onerror=()=>res();document.head.appendChild(s)});
   return fbWebP;
 }
@@ -1030,6 +1032,14 @@ function syncCard(){
 /* ===== 앱 전용: Gemini 질문 · 파일 저장 ===== */
 const GEMINI_MODELS=['gemini-flash-latest','gemini-2.5-flash'];
 async function askGemini(prompt,onText){
+  if(!keyGet()){
+    const F=await fbAi();if(!F){const e=new Error('load');e.code='load';throw e}
+    try{return await F.ask(prompt,onText)}
+    catch(err){const m=String(err&&err.message||err),e=new Error(m);
+      e.code=/api-not-enabled|has not been used|is disabled|AI Logic|firebasevertexai|PERMISSION_DENIED/i.test(m)?'ai-off':/quota|429|RESOURCE_EXHAUSTED/i.test(m)?429:/503|overloaded|UNAVAILABLE/i.test(m)?503:'ai';
+      e.detail=m.slice(0,160);throw e}
+  }
+  /* 개인 키를 넣은 경우: Gemini API를 직접 호출 */
   let last=null;
   for(const model of GEMINI_MODELS){
     const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`,{
@@ -1159,14 +1169,13 @@ ask:async()=>{
   const ex=$('#qex').value,q=$('#qq').value.trim(),out=$('#qa'),btn=$('#qgo');
   if(!ex){toast('먼저 운동을 기록해주세요');return}
   if(!q){toast('질문을 입력해주세요');return}
-  if(!keyGet()){out.textContent='MY → 제미나이 설정에서 Gemini API 키를 먼저 저장해주세요.';return}
   if(!navigator.onLine){out.textContent='오프라인 상태예요. 인터넷에 연결된 뒤 다시 시도해주세요.';return}
   const a=logs.filter(l=>l.ex===ex).sort(cmpD),lg=lastLog(ex),fb=lg?suggest(lg).t:'';
   const hist=a.slice(0,6).map(l=>l.date+': '+l.sets.map(x=>wtxt(x)+'×'+num(x.r)+(x.rir!==''&&x.rir!=null?'(RIR '+x.rir+')':'')).join(', ')+(gaps(l.sets).length?' [세트 간 평균 '+fmtSec(gaps(l.sets).reduce((p,q)=>p+q,0)/gaps(l.sets).length)+', 계획 휴식 '+fmtSec(restFor(ex))+']':'')+(l.note?' (리뷰: '+l.note+')':'')).join('\n');
   const prompt='너는 웨이트 트레이닝 코치야. 아래는 사용자의 운동 앱이 규칙 기반으로 만든 제안과 최근 기록이야. 사용자의 질문에 한국어로 짧고 구체적으로 답해줘. 세트 표기는 중량×횟수(RIR)이고 RIR은 한계까지 남은 횟수야. 통증이나 두통 같은 증상이 언급되면 무리하지 말고 필요하면 진료를 권해줘.\n\n운동: '+ex+'\n자동 제안: '+fb+'\n최근 기록(최신순):\n'+hist+'\n\n질문: '+q;
   btn.disabled=true;out.textContent='답변을 만드는 중…';
   try{out.textContent=await askGemini(prompt,t=>{out.textContent=t})||'답변이 비어 있어요. 다시 시도해주세요.'}
-  catch(e){const c=e&&e.code;out.textContent=c===400&&/API key/i.test(e.detail||'')||c===401||c===403?'API 키가 올바르지 않아요. MY → 제미나이 설정에서 확인해주세요.':c===429?'요청이 많아요(무료 한도 초과일 수 있어요). 잠시 후 다시 시도해주세요.':c===503?'서버가 혼잡해요. 잠시 후 다시 시도해주세요.':'답변을 가져오지 못했어요. 다시 시도해주세요.'+(e&&e.detail?'\n('+e.detail+')':'')}
+  catch(e){const c=e&&e.code;out.textContent=c==='ai-off'?'아직 Firebase에서 제미나이(AI Logic)가 켜져 있지 않아요. 앱 관리자가 Firebase 콘솔에서 켜야 해요.':c==='load'?'제미나이를 불러오지 못했어요. 인터넷 연결을 확인해주세요.':c===400&&/API key/i.test(e.detail||'')||c===401||c===403?'개인 API 키가 올바르지 않아요. MY → 제미나이 설정에서 확인하거나 지워주세요.':c===429?'요청이 많아요(무료 한도 초과일 수 있어요). 잠시 후 다시 시도해주세요.':c===503?'서버가 혼잡해요. 잠시 후 다시 시도해주세요.':'답변을 가져오지 못했어요. 다시 시도해주세요.'+(e&&e.detail?'\n('+e.detail+')':'')}
   btn.disabled=false;
 },
 lgm:p=>{LG={mode:p,off:0};render()},
