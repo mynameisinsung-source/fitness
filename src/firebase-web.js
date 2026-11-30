@@ -2,7 +2,7 @@
 // `npm run build:firebase` 로 vendor/firebase-web.js 를 만들어요. 안드로이드 앱의 로그인·저장은 네이티브 플러그인을 써요.
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged } from 'firebase/auth';
-import { getFirestore, doc, getDoc, setDoc } from 'firebase/firestore/lite';
+import { getFirestore, doc, getDoc, setDoc, deleteDoc } from 'firebase/firestore/lite';
 import { getAI, getGenerativeModel, GoogleAIBackend } from 'firebase/ai';
 
 const firebaseConfig = {
@@ -57,5 +57,6 @@ window.FBWEB = {
   signOut: () => signOut(auth),
   async get(path) { const s = await getDoc(ref(path)); return s.exists() ? s.data() : null; },
   set: (path, data) => setDoc(ref(path), data),
+  del: path => deleteDoc(ref(path)),
 };
 window.dispatchEvent(new Event('fbweb-ready'));
