@@ -27,6 +27,15 @@ jobs:
       - name: Check Android SDK (preinstalled on runner)
         run: echo "ANDROID_HOME=$ANDROID_HOME" && ls "$ANDROID_HOME/platforms" | tail -3
 
+      - name: Read app version
+        id: ver
+        run: |
+          # 앱 버전은 index.html 의 APP_VERSION 하나로 관리해요 (예: 2.3.1)
+          VER=$(grep -oP "const APP_VERSION='\K[0-9.]+" index.html)
+          test -n "$VER"
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          echo "앱 버전: $VER"
+
       - name: Install & sync web assets
         run: |
           npm ci
@@ -36,6 +45,7 @@ jobs:
         working-directory: android
         env:
           VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: ${{ steps.ver.outputs.version }}
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
@@ -58,7 +68,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="apk-${{ github.run_number }}"
+          VER="${{ steps.ver.outputs.version }}"
+          TAG="v${VER}"
           OWNER="${{ github.repository_owner }}"
           REPO="${{ github.event.repository.name }}"
           WEB="https://${OWNER,,}.github.io/${REPO}/"
@@ -70,10 +81,16 @@ jobs:
             echo "브라우저에서 바로 열기: **${WEB}**"
             echo "Chrome·Edge 주소창의 설치 아이콘(⊕)을 누르면 PC에도 앱처럼 설치돼요. 반영까지 1~2분 걸릴 수 있어요."
             echo
-            echo "<sub>브랜치: ${{ github.ref_name }} · 커밋: ${GITHUB_SHA::7}</sub>"
+            echo "<sub>버전 ${VER} · 빌드 ${{ github.run_number }} · 커밋: ${GITHUB_SHA::7}</sub>"
           } > notes.md
-          gh release create "$TAG" workout-log.apk \
-            --target "${{ github.sha }}" \
-            --title "운동 기록 APK #${{ github.run_number }}" \
-            --notes-file notes.md \
-            --latest
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # 같은 버전을 다시 빌드하면 새 릴리스를 만들지 않고 APK와 설명만 바꿔요
+            gh release upload "$TAG" workout-log.apk --clobber
+            gh release edit "$TAG" --notes-file notes.md --latest
+          else
+            gh release create "$TAG" workout-log.apk \
+              --target "${{ github.sha }}" \
+              --title "운동 기록 v${VER}" \
+              --notes-file notes.md \
+              --latest
+          fi
