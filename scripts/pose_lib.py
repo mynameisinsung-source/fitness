@@ -2,7 +2,7 @@
 배경은 투명, 몸 안쪽은 몸 색, 선은 어두운 테두리로 칠하고,
 선으로 나뉜 칸(근육 모양) 중 지정한 칸을 빨갛게(주/보조) 칠해요."""
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageFilter, ImageDraw
 from scipy import ndimage
 
 BODY = (35, 47, 60)
@@ -65,6 +65,16 @@ def ell_mask(shape, items):
         m = np.maximum(m, np.clip(1.15 - d, 0, 1) ** 0.7)
     return m
 
+def poly_mask(shape, polys, blur=2.5):
+    """1배율 좌표의 다각형 목록 → 2배율 마스크 (가장자리를 살짝 부드럽게)"""
+    h, w = shape
+    im = Image.new('L', (w, h), 0)
+    d = ImageDraw.Draw(im)
+    for pts in polys or []:
+        d.polygon([(x * SCALE, y * SCALE) for x, y in pts], fill=255)
+    im = im.filter(ImageFilter.GaussianBlur(blur * SCALE / 2))
+    return np.array(im).astype(np.float32) / 255
+
 def render_spec(path, spec, out=None, body=None, linec=None, sec=None):
     """spec: {'bg':[칸 번호], 'fill':[타원], 'p':[타원], 's':[타원]}"""
     a, line, bg, interior, cells, nc = masks(path)
@@ -80,7 +90,7 @@ def render_spec(path, spec, out=None, body=None, linec=None, sec=None):
     rgb[interior] = BODYC
     alpha[interior] = 1
     for key, col, k in (('s', SECC, 0.75), ('p', PRI, 0.88)):
-        m = ell_mask(a.shape, spec.get(key)) * interior * k
+        m = np.maximum(ell_mask(a.shape, spec.get(key)), poly_mask(a.shape, spec.get(key + 'p'))) * interior * k
         for c in range(3):
             rgb[..., c] = rgb[..., c] * (1 - m) + col[c] * m
     lm = Image.fromarray((line * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.6))
