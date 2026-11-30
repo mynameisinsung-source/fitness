@@ -59,8 +59,21 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="apk-${{ github.run_number }}"
+          OWNER="${{ github.repository_owner }}"
+          REPO="${{ github.event.repository.name }}"
+          WEB="https://${OWNER,,}.github.io/${REPO}/"
+          {
+            echo "## 📱 안드로이드"
+            echo "휴대폰에서 아래 **workout-log.apk** 를 눌러 내려받아 설치하세요. 깔린 앱 위에 덮어 설치하면 기록은 그대로 남아요."
+            echo
+            echo "## 💻 PC (웹 버전)"
+            echo "브라우저에서 바로 열기: **${WEB}**"
+            echo "Chrome·Edge 주소창의 설치 아이콘(⊕)을 누르면 PC에도 앱처럼 설치돼요. 반영까지 1~2분 걸릴 수 있어요."
+            echo
+            echo "<sub>브랜치: ${{ github.ref_name }} · 커밋: ${GITHUB_SHA::7}</sub>"
+          } > notes.md
           gh release create "$TAG" workout-log.apk \
             --target "${{ github.sha }}" \
             --title "운동 기록 APK #${{ github.run_number }}" \
-            --notes "휴대폰에서 workout-log.apk 를 눌러 내려받아 설치하세요. (브랜치: ${{ github.ref_name }})" \
+            --notes-file notes.md \
             --latest
