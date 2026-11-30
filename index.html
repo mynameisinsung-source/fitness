@@ -55,7 +55,7 @@ label{display:block;font-size:13px;color:var(--mu);margin:12px 0 4px}
 .btn.sub{background:var(--sf2);color:var(--tx);border:1px solid var(--bd);font-weight:500}
 .btn.off{background:var(--sf2);color:var(--mu);pointer-events:none}
 .btn.ghost{background:none;color:var(--mu);font-weight:500;font-size:14px;padding:10px}
-.btn.sm{width:auto;padding:10px 16px;font-size:14px;margin:0}
+.btn.sm{width:auto;padding:10px 16px;font-size:14px;margin:0;white-space:nowrap;flex:none}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .chip{padding:8px 14px;border-radius:999px;border:1px solid var(--bd);background:var(--sf);color:var(--mu);font-size:14px;white-space:nowrap}
 .chip.on{background:var(--ac);border-color:var(--ac);color:var(--act);font-weight:700}
@@ -263,7 +263,7 @@ const ld=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?
 const sv=(k,v)=>{try{if(typeof syncStamp==='function')syncStamp(k,v);localStorage.setItem(k,JSON.stringify(v));if(typeof syncSoon==='function')syncSoon(k);return true}catch(e){toast('저장에 실패했어요. 백업으로 파일을 보관해두세요');return false}};
 let tT=0;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('show'),2000)}
-const APP_VERSION='2.6.0';
+const APP_VERSION='2.7.0';
 const K_KEY='gemini-api-key';
 const K_THEME='workout-theme';
 const ps=p=>document.documentElement.dataset.theme==='light'?p.replace('pose/','pose-light/'):p;
@@ -729,10 +729,10 @@ function vMy(){
   const sub=[`${ST.height?ST.height+'cm':''}`,`${ST.weight?ST.weight+'kg':''}`].filter(Boolean).join(' · ');
   const L=(l,v,a,p)=>`<button class="lrow" data-a="${a}"${p?` data-p="${p}"`:''}><span class="sp">${l}</span><span class="v">${esc(v)}</span>${ic('chev')}</button>`;
   return `<div class="card"><div class="row"><div class="av">${esc((ST.name||'나').slice(0,1))}</div><div class="sp"><div class="h2">${esc(ST.name||'이름 없음')}</div><div class="mu">${esc(sub||'키·몸무게를 입력해보세요')}</div></div><button class="btn sm sub" data-a="pedit">편집</button></div>
-<div class="card" style="margin:12px 0 0;background:var(--sf2)"><div class="mu">목표</div><b>${esc(ST.goal)}</b></div></div>
+<div class="row" style="gap:8px;margin-top:12px"><div class="card sp" style="margin:0;background:var(--sf2)"><div class="mu">목표</div><b>${esc(ST.goal)}</b></div><button class="card sp" style="margin:0;background:var(--sf2);text-align:left;border:1px solid var(--bd);color:var(--tx)" data-a="go" data-p="weight"><div class="mu">몸무게 기록 ›</div><b>${(()=>{const l=wtList();return l.length?r2(l[l.length-1].kg)+'kg':'기록하기'})()}</b></button></div></div>
 ${syncCard()}
-<div class="card"><div class="row" style="margin-bottom:10px"><b class="sp">화면 테마</b><span class="mu">이 기기에만 적용돼요</span></div>
-<div class="seg" style="margin:0">${[['dark','🌙 다크'],['light','☀️ 라이트'],['system','📱 시스템']].map(t=>`<button class="${themeGet()===t[0]?'on':''}" data-a="theme" data-p="${t[0]}">${t[1]}</button>`).join('')}</div></div>
+<div class="card"><div class="row" style="margin-bottom:10px"><b class="sp">화면 테마</b><span class="mu">${themeGet()==='system'?'휴대폰·PC 설정에 맞춰요':'이 기기에만 적용돼요'}</span></div>
+<div class="seg" style="margin:0">${[['light','☀️ 라이트'],['dark','🌙 다크'],['system','🔄 자동']].map(t=>`<button class="${themeGet()===t[0]?'on':''}" data-a="theme" data-p="${t[0]}">${t[1]}</button>`).join('')}</div></div>
 ${sec('내 운동 설정')}<div class="card" style="padding:4px 14px">
 ${L('운동 목표',ST.goal,'sedit','goal')}${L('운동 가능 시간',ST.mins+'분','sedit','mins')}${L('주 운동 횟수','주 '+ST.perWeek+'회','sedit','week')}${L('기본 휴식 시간',fmtSec(ST.restSec),'sedit','rest')}${L('싫어하는 운동',ST.dislike||'없음','sedit','dislike')}</div>
 <div class="card" style="padding:4px 14px">${L('운동 환경','','toenv')}${L('알림 설정','','go','alarm')}${L('운동 강도(RIR) 안내','','go','rir')}${L('AI 코치 설정',keyGet()?'개인 키 사용':'기본','keyedit')}${L('이용약관 및 개인정보 처리방침','','go','terms')}</div>
@@ -763,6 +763,37 @@ function vRir(){
 <div class="card g"><div class="h2">RIR을 기록하면</div><div class="li">더 정확한 증량 시점을 알려드려요.</div><div class="li">운동 루틴 조정과 분석에 쓰여요.</div><div class="li">보통 근비대 운동은 RIR 1~2를 목표로 해요.</div></div>`;
 }
 
+/* ===== 몸무게 기록 ===== */
+const wtList=()=>Object.entries(WT).filter(([d,x])=>x&&x.kg!=null).map(([d,x])=>({d,kg:+x.kg})).sort((a,b)=>a.d<b.d?-1:1);
+function wtAt(list,daysAgo){const t=new Date();t.setDate(t.getDate()-daysAgo);const ds=dstr(t);let r=null;list.forEach(x=>{if(x.d<=ds)r=x});return r}
+let WTR='3m';
+function wtChart(list){
+  if(list.length<2)return '<div class="mu" style="text-align:center;padding:24px 0">기록이 2개 이상 쌓이면 그래프가 나와요.</div>';
+  const W=340,H=150,P=28,xs=list.map(x=>pd(x.d).getTime()),ys=list.map(x=>x.kg);
+  const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.floor(Math.min(...ys)-0.5),y1=Math.ceil(Math.max(...ys)+0.5);
+  const X=t=>P+(x1===x0?0.5:(t-x0)/(x1-x0))*(W-P-8),Y=v=>8+(1-(v-y0)/((y1-y0)||1))*(H-P);
+  const pts=list.map((x,i)=>[X(xs[i]),Y(x.kg)]);
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="몸무게 변화 그래프">
+<line x1="${P}" y1="${Y(y1)}" x2="${W-8}" y2="${Y(y1)}" stroke="var(--bd)"/><line x1="${P}" y1="${Y(y0)}" x2="${W-8}" y2="${Y(y0)}" stroke="var(--bd)"/>
+<text x="2" y="${Y(y1)+4}" font-size="10" fill="var(--mu)">${y1}</text><text x="2" y="${Y(y0)+4}" font-size="10" fill="var(--mu)">${y0}</text>
+<polyline fill="none" stroke="var(--ac)" stroke-width="2.5" stroke-linejoin="round" points="${pts.map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' ')}"/>
+${pts.map(p=>`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3" fill="var(--ac)"/>`).join('')}
+<text x="${P}" y="${H-4}" font-size="10" fill="var(--mu)">${md(list[0].d)}</text><text x="${W-8}" y="${H-4}" font-size="10" fill="var(--mu)" text-anchor="end">${md(list[list.length-1].d)}</text></svg>`;
+}
+function vWeight(){
+  const all=wtList(),cutDays={'1m':31,'3m':92,'all':99999}[WTR];
+  const t=new Date();t.setDate(t.getDate()-cutDays);const from=dstr(t);
+  const list=all.filter(x=>x.d>=from),last=all[all.length-1];
+  const dl=(a,b)=>{if(!a||!b)return '-';const d=Math.round((a.kg-b.kg)*10)/10;const good=ST.goal==='체지방 감량'?d<0:ST.goal==='근육 증가'?d>0:null;return `<span class="dl ${good===null||d===0?'':good?'up':'dn'}">${d>0?'+':''}${d}kg</span>`};
+  const w1=wtAt(all,7),m1=wtAt(all,30),first=all[0];
+  return hdr('몸무게 기록')+`<div class="card"><label for="wtin" style="margin-top:0">오늘 몸무게 (${md(today())})</label>
+<div class="row"><input id="wtin" inputmode="decimal" placeholder="예: 72.4" value="${WT[today()]&&WT[today()].kg!=null?esc(WT[today()].kg):''}" style="font-size:20px;font-weight:700;text-align:center"><span style="font-weight:700">kg</span><button class="btn sm" data-a="wtsave">저장</button></div></div>
+<div class="stats"><div class="stat"><div class="mu">현재</div><b>${last?r2(last.kg)+'kg':'-'}</b></div><div class="stat"><div class="mu">1주 전 대비</div><b>${last&&w1&&w1!==last?dl(last,w1):'-'}</b></div><div class="stat"><div class="mu">1달 전 대비</div><b>${last&&m1&&m1!==last?dl(last,m1):'-'}</b></div></div>
+<div class="card"><div class="seg">${[['1m','1개월'],['3m','3개월'],['all','전체']].map(r=>`<button class="${WTR===r[0]?'on':''}" data-a="wtr" data-p="${r[0]}">${r[1]}</button>`).join('')}</div>${wtChart(list)}
+${first&&last&&first!==last?`<div class="mu" style="text-align:center">처음(${md(first.d)}) 대비 ${dl(last,first)}</div>`:''}</div>
+${sec('기록')}${all.length?all.slice().reverse().slice(0,60).map(x=>`<div class="item"><div class="sp"><b>${md(x.d)}</b></div><b style="font-variant-numeric:tabular-nums">${r2(x.kg)}kg</b><button class="x" data-a="wtdel" data-p="${x.d}" aria-label="삭제">✕</button></div>`).join(''):'<div class="card mu">아직 기록이 없어요.</div>'}`;
+}
+
 /* ===== 이용약관 및 개인정보 처리방침 ===== */
 const TERMS_DATE='2026년 11월 30일';
 const K_CONSENT='ai-consent-v1';
@@ -776,6 +807,7 @@ function vTerms(){
 <ul>
 <li><b>운동 기록</b>: 운동 이름, 날짜, 중량·횟수·RIR, 세트 완료 시각, 메모</li>
 <li><b>운동 후 리뷰</b>: 난이도, 가장 힘들었던 운동, 통증 여부, 메모, 운동 시간</li>
+<li><b>몸무게 기록</b>: 날짜별 몸무게</li>
 <li><b>설정</b>: 이름, 키, 몸무게, 운동 목표, 휴식 시간, 사용 가능한 기구, 알림 설정, 직접 추가한 운동</li>
 <li><b>구글 로그인 시</b>: 구글 계정의 이메일 주소와 계정 식별자(UID)</li>
 </ul>
@@ -794,30 +826,34 @@ function vTerms(){
 <li>앱이 만든 자동 제안</li>
 </ul>
 <p>이름·이메일·키·몸무게는 보내지 않아요. 전달된 내용은 Google의 약관과 개인정보처리방침에 따라 처리되며, 무료 요금제에서는 <b>Google이 서비스 개선을 위해 사용할 수 있어요.</b> 민감한 내용은 질문이나 메모에 적지 마세요. AI 답변은 부정확할 수 있어요.</p>
-<h3>5. 정보를 받는 곳 (처리 위탁 · 국외 이전)</h3>
+<h3>5. AI로 운동 채우기 시 전달되는 정보</h3>
+<p>운동 추가 화면에서 'AI로 채우기'를 누르면 입력한 <b>운동 이름과 설명</b>이 AI 서비스(위 4번과 같음)로 전달되고, 정식 운동 추가를 위해 <b>운동 이름·설명·AI 제안·앱 버전</b>이 앱 관리자에게 이메일로 전달돼요(메일 발송: Formspree, Inc., 미국). 이름·이메일 등 계정 정보는 보내지 않아요.</p>
+<h3>6. 정보를 받는 곳 (처리 위탁 · 국외 이전)</h3>
 <ul>
 <li><b>Google LLC</b> (미국) — 구글 로그인, 기록 동기화 저장(Firebase), AI 코치 답변 생성(Gemini). 로그인하거나 AI 코치를 사용할 때 인터넷을 통해 전송되고, 위 목적이 끝나거나 삭제할 때까지 보관돼요.</li>
 </ul>
+<ul><li><b>Formspree, Inc.</b> (미국) — 'AI로 채우기' 요청을 관리자 이메일로 전달. 메일 전송 목적이 끝나면 Formspree의 보관 정책에 따라 처리돼요.</li></ul>
 <p>위 외에는 다른 곳에 정보를 팔거나 제공하지 않아요.</p>
-<h3>6. 삭제 방법과 이용자 권리</h3>
+<h3>7. 삭제 방법과 이용자 권리</h3>
 <ul>
 <li><b>클라우드 기록 삭제</b>: 로그인한 상태에서 MY → 구글 계정 동기화 → "클라우드 기록 삭제"를 누르면 계정에 저장된 기록이 지워져요.</li>
 <li><b>기기 기록 삭제</b>: 앱을 지우거나 브라우저의 사이트 데이터를 지우면 기기 안의 기록이 지워져요.</li>
+<li>몸무게 기록은 MY → 몸무게 기록에서 하나씩 지울 수 있어요.</li>
 <li>AI 코치 동의는 아래 버튼으로 언제든 철회할 수 있어요.</li>
 </ul>
-<h3>7. 문의</h3>
+<h3>8. 문의</h3>
 <p>궁금한 점은 앱 배포 페이지(GitHub)의 Issues로 남겨주세요.</p>
-<h3>8. 변경</h3>
+<h3>9. 변경</h3>
 <p>내용이 바뀌면 이 화면과 앱 업데이트 안내(변경사항)로 알려드려요.</p>
 ${aiConsent()?`<button class="btn sub" data-a="consentoff">AI 코치 정보 전달 동의 철회</button>`:''}
 </div>`;
 }
-const consentHtml=()=>`<div class="h2">AI 코치를 쓰기 전에 확인해주세요</div>
+const consentHtml=(next)=>`<div class="h2">AI 코치를 쓰기 전에 확인해주세요</div>
 <p class="mu" style="margin-top:6px">답변을 만들기 위해 아래 내용이 <b>Google의 AI 서비스</b>로 전달돼요.</p>
 <div class="card" style="background:var(--sf2)"><div class="li">입력한 질문</div><div class="li">선택한 운동의 최근 기록(중량·횟수·RIR·세트 사이 시간)</div><div class="li">기록에 적은 <b>메모(통증 등)</b></div></div>
 <p class="mu">이름·이메일·키·몸무게는 보내지 않아요. 전달된 내용은 Google이 서비스 개선에 사용할 수 있어요. AI 답변은 참고용이며 의료적 조언이 아니에요.</p>
 <button class="lnk" data-a="termsgo">이용약관 및 개인정보 처리방침 보기</button>
-<button class="btn" data-a="consenton">동의하고 질문하기</button><button class="btn ghost" data-a="shx">취소</button>`;
+<button class="btn" data-a="${next?next():'consenton'}">동의하고 계속하기</button><button class="btn ghost" data-a="shx">취소</button>`;
 
 /* ===== 시트(모달) ===== */
 const openSheet=h=>{$('#sheet').innerHTML=`<div class="sh">${h}</div>`;$('#sheet').hidden=false};
@@ -895,6 +931,8 @@ function ceHtml(){
   const ms=m=>CE.mus[0].includes(m)?'p1':CE.mus[1].includes(m)?'p2':'';
   return `<div class="h2">${CE.orig?'운동 편집':'운동 추가'}</div>
 <label for="cen">운동 이름</label><input id="cen" data-i="cen" value="${esc(CE.n)}" placeholder="예: 레그 프레스" autocomplete="off">
+${CE.orig?'':`<div class="card" style="background:var(--sf2);margin:10px 0 0"><label for="cex" style="margin-top:0">어떤 운동인지 설명 <span class="mu">(선택)</span></label><textarea id="cex" data-i="cex" style="min-height:60px" placeholder="예: 케이블 머신에서 양손을 모아 가슴 앞으로 당기는 운동">${esc(CE.x||'')}</textarea>
+<button class="btn sub" data-a="ceai" id="ceaib" style="margin-top:8px">✨ AI로 채우기</button><div class="mu" style="font-size:12px;margin-top:6px">AI가 부위·자극 근육·기구·추천 세트를 채워줘요. 동작 그림이 들어간 정식 운동으로 추가될 수 있게 앱 관리자에게도 요청이 전달돼요.</div></div>`}
 <label>부위</label><div class="chips">${['가슴','등','어깨','팔','복근','하체','기타'].map(g=>`<button class="chip ${CE.g===g?'on':''}" data-a="ceg" data-p="${g}">${g}</button>`).join('')}</div>
 <label>자극 부위 <span class="mu">(한 번 누르면 주 자극, 두 번은 보조, 세 번은 해제)</span></label>
 <div style="display:grid;grid-template-columns:1fr 132px;gap:10px;align-items:start"><div class="chips">${MUSL.map(([m,l])=>`<button class="chip ${ms(m)}" data-a="cem" data-p="${m}">${l}</button>`).join('')}</div>${figM(CE.mus[0],CE.mus[1],'bigfig')}</div>
@@ -914,6 +952,41 @@ function ceSave(){
   saveST();buildCat();closeSheet();
   if(CE.orig&&CE.orig!==n&&cur().v==='detail')cur().p={n};
   render();toast(CE.orig?'운동을 수정했어요':'운동을 추가했어요');CE=null;
+}
+
+/* AI로 운동 채우기 + 관리자에게 추가 요청 메일 (Formspree) */
+const REQUEST_FORM_ID=''; // Formspree 폼 ID (예: 'xyzabcd'). 비어 있으면 메일은 보내지 않아요.
+async function ceAi(){
+  const n=CE.n.trim();if(!n){toast('운동 이름을 먼저 입력해주세요');return}
+  if(!aiConsent()){openSheet(consentHtml(()=>'ceaigo'));return}
+  const b=$('#ceaib');if(b){b.disabled=true;b.textContent='AI가 채우는 중…'}
+  const prompt=`너는 웨이트 트레이닝 전문가야. 아래 운동의 정보를 JSON 하나로만 답해. 설명이나 코드블록 없이 JSON만.
+운동 이름: ${n}
+설명: ${CE.x||'(없음)'}
+형식: {"g":"가슴|등|어깨|팔|복근|하체|기타 중 하나","primary":[주 자극 근육 키],"secondary":[보조 근육 키],"eq":[기구],"sets":숫자,"kg":숫자 또는 null,"desc":"추천 세트 한 줄 (예: 3세트 × 10~12회 · RIR 2)"}
+근육 키는 다음 중에서만: ${MUSL.map(m=>m[0]+'('+m[1]+')').join(', ')}
+기구는 다음 중에서만(맨몸이면 빈 배열): ${EQ_PICK.join(', ')}`;
+  try{
+    const txt=await askGemini(prompt,()=>{});
+    const j=JSON.parse(txt.slice(txt.indexOf('{'),txt.lastIndexOf('}')+1));
+    const okM=m=>MUSL.some(x=>x[0]===m);
+    if(['가슴','등','어깨','팔','복근','하체','기타'].includes(j.g))CE.g=j.g;
+    CE.mus=[(j.primary||[]).filter(okM),(j.secondary||[]).filter(okM).filter(m=>!(j.primary||[]).includes(m))];
+    CE.eq=(j.eq||[]).filter(e=>EQ_PICK.includes(e)).join('+');
+    if(j.sets)CE.sets=Math.max(1,Math.min(10,Math.round(j.sets)));
+    CE.kg=j.kg==null||!(j.kg>0)?'':j.kg;
+    if(j.desc)CE.desc=String(j.desc).slice(0,80);
+    openSheet(ceHtml());toast('AI가 채웠어요. 확인하고 저장하세요');
+    sendExerciseRequest(n,CE.x||'',j);
+  }catch(e){
+    if(b){b.disabled=false;b.textContent='✨ AI로 채우기'}
+    toast(e&&e.code==='ai-off'?'AI 코치 기능이 아직 준비되지 않았어요':'AI가 채우지 못했어요. 직접 입력해주세요');
+  }
+}
+function sendExerciseRequest(name,desc,ai){
+  if(!REQUEST_FORM_ID||!navigator.onLine)return;
+  fetch('https://formspree.io/f/'+REQUEST_FORM_ID,{method:'POST',headers:{'content-type':'application/json',accept:'application/json'},
+    body:JSON.stringify({_subject:'[운동 기록] 새 운동 추가 요청: '+name,운동:name,설명:desc||'(없음)',AI제안:JSON.stringify(ai),앱버전:APP_VERSION,환경:NATIVE?'안드로이드':'웹'})}).catch(()=>{});
 }
 
 /* ===== 휴식 종료 알림 (안드로이드: 예약 알림 / 웹: 브라우저 알림) ===== */
@@ -967,6 +1040,8 @@ document.addEventListener('visibilitychange',()=>{
    users/{uid} 문서 하나에 logs·reviews·settings·del(지운 기록)을 저장해요.
    기록마다 u(수정 시각)를 붙여 두고, 합칠 때 더 최근 것을 남겨요. */
 const K_DEL='workout-deleted-v1',K_SYNC='workout-sync-v1';
+const K_WT='workout-weights-v1';
+let WT=ld(K_WT,{}); // { 'YYYY-MM-DD': {kg, u} } — kg가 null이면 지운 기록
 let DEL=ld(K_DEL,{});
 let SYNC=Object.assign({at:0,email:'',err:''},ld(K_SYNC,{}));
 let AUTH=null,SYNCING=false,SYNC_AGAIN=false,syncT=0;
@@ -1009,7 +1084,7 @@ function syncStamp(k,v){
   }else if(k===K_ST){v.u=now}
 }
 function syncSoon(k){
-  if(![K_LOG,K_RV,K_ST].includes(k)||!AUTH)return;
+  if(![K_LOG,K_RV,K_ST,K_WT].includes(k)||!AUTH)return;
   clearTimeout(syncT);syncT=setTimeout(()=>syncNow(),3000);
 }
 const clean=x=>JSON.parse(JSON.stringify(x==null?null:x));
@@ -1021,10 +1096,11 @@ function mergeData(r){
   const rv=Object.assign({},r.reviews||{});
   Object.entries(RV).forEach(([d,x])=>{if(!rv[d]||(x.u||0)>=(rv[d].u||0))rv[d]=x});
   let st=ST;if(r.settings&&(r.settings.u||0)>(ST.u||0))st=Object.assign({},ST,r.settings);
-  return{logs:[...by.values()].sort((a,b)=>a.id-b.id),reviews:rv,settings:st,del};
+  const wt=Object.assign({},r.weights||{});Object.entries(WT).forEach(([d,x])=>{if(!wt[d]||(x.u||0)>=(wt[d].u||0))wt[d]=x});
+  return{logs:[...by.values()].sort((a,b)=>a.id-b.id),reviews:rv,settings:st,del,weights:wt};
 }
 function applyLocal(m){
-  logs=m.logs;RV=m.reviews;DEL=m.del;
+  logs=m.logs;RV=m.reviews;DEL=m.del;WT=m.weights||WT;try{localStorage.setItem(K_WT,JSON.stringify(WT))}catch(e){}
   ST=Object.assign(ST,m.settings);ST.al=Object.assign({},AL0,ST.al||{});buildCat();
   SNAP=new Map(logs.map(l=>[l.id,lj(l)]));
   RSNAP=Object.fromEntries(Object.entries(RV).map(([d,r])=>[d,JSON.stringify(Object.assign({},r,{u:0}))]));
@@ -1038,7 +1114,7 @@ async function syncNow(manual){
     const ref='users/'+AUTH.uid;
     const m=mergeData(await P.get(ref));
     applyLocal(m);
-    await P.set(ref,clean({logs:m.logs,reviews:m.reviews,settings:m.settings,del:m.del,ts:Date.now(),v:1}));
+    await P.set(ref,clean({logs:m.logs,reviews:m.reviews,settings:m.settings,del:m.del,weights:m.weights,ts:Date.now(),v:1}));
     SYNC.at=Date.now();SYNC.err='';
     if(manual)toast('동기화했어요');
   }catch(e){
@@ -1147,7 +1223,7 @@ async function saveFile(blob,name){
 }
 
 /* ===== 렌더 ===== */
-const V={terms:vTerms,home:vHome,ex:vEx,log:vLog,rv:vRv,my:vMy,detail:vDetail,sess:vSess,sub:vSub,review:vReview,env:vEnv,alarm:vAlarm,rir:vRir};
+const V={weight:vWeight,terms:vTerms,home:vHome,ex:vEx,log:vLog,rv:vRv,my:vMy,detail:vDetail,sess:vSess,sub:vSub,review:vReview,env:vEnv,alarm:vAlarm,rir:vRir};
 $('#tb nav').innerHTML=[['home','홈'],['ex','운동'],['log','기록'],['rv','리뷰'],['my','MY']].map(t=>`<button data-a="tab" data-p="${t[0]}">${ic(t[0])}${t[1]}</button>`).join('');
 function render(){
   const cv=cur().v;
@@ -1272,6 +1348,9 @@ sesave:()=>{
 },
 keyedit:()=>openSheet(keyHtml()),
 gsignin:()=>signIn(),
+wtsave:()=>{const v=num($('#wtin').value);if(!(v>20&&v<400)){toast('몸무게를 확인해주세요');return}WT[today()]={kg:Math.round(v*10)/10,u:Date.now()};sv(K_WT,WT);ST.weight=String(Math.round(v*10)/10);saveST();render();toast('저장했어요')},
+wtdel:(p,b)=>{if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='삭제?';return}WT[p]={kg:null,u:Date.now()};sv(K_WT,WT);const l=wtList();if(l.length){ST.weight=String(l[l.length-1].kg);saveST()}render()},
+wtr:p=>{WTR=p;render()},
 consenton:()=>{try{localStorage.setItem(K_CONSENT,'1')}catch(e){}closeSheet();ACT.ask()},
 consentoff:()=>{try{localStorage.removeItem(K_CONSENT)}catch(e){}render();toast('동의를 철회했어요. 다음 질문 때 다시 물어볼게요')},
 termsgo:()=>{closeSheet();go('terms')},
@@ -1293,6 +1372,7 @@ cem:p=>{const a=CE.mus[0],b=CE.mus[1];if(a.includes(p)){a.splice(a.indexOf(p),1)
 ceq:p=>{const l=CE.eq?CE.eq.split('+'):[];const i=l.indexOf(p);if(i<0)l.push(p);else l.splice(i,1);CE.eq=l.join('+');openSheet(ceHtml())},
 ced:p=>{const d=+p,i=CE.days.indexOf(d);if(i<0)CE.days.push(d);else CE.days.splice(i,1);openSheet(ceHtml())},
 cesave:()=>ceSave(),
+ceai:()=>ceAi(),ceaigo:()=>{try{localStorage.setItem(K_CONSENT,'1')}catch(e){}openSheet(ceHtml());ceAi()},
 cdel:(p,b)=>{if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='한 번 더 누르면 삭제';return}ST.custom=(ST.custom||[]).filter(c=>c.n!==p);saveST();buildCat();back();toast('운동을 삭제했어요. 지난 기록은 남아 있어요')},gsync:()=>syncNow(true),gsignout:()=>signOut(),
 keysave:()=>{const v=$('#apikey').value.trim();keySet(v);closeSheet();render();toast(v?'API 키를 저장했어요':'API 키를 지웠어요')},
 shx:()=>closeSheet(),
@@ -1343,7 +1423,7 @@ msd:v=>{MS.date=v},mse:v=>{MS.ex=v},msn:v=>{MS.note=v},
 ms:(v,t)=>{MS.sets[+t.dataset.n][t.dataset.k]=v},
 cen:v=>{CE.n=v},
 ser:v=>{SE.v=+v;const n=$('#sen');if(n)n.value=v;const f=$('#sefm');if(f)f.textContent='('+fmtSec(+v)+')'},
-sen:v=>{SE.v=+v;const r=$('#ser');if(r)r.value=v;const f=$('#sefm');if(f)f.textContent='('+fmtSec(+v||0)+')'},ces:v=>{CE.sets=v},cek:v=>{CE.kg=v},ced:v=>{CE.desc=v}
+sen:v=>{SE.v=+v;const r=$('#ser');if(r)r.value=v;const f=$('#sefm');if(f)f.textContent='('+fmtSec(+v||0)+')'},ces:v=>{CE.sets=v},cek:v=>{CE.kg=v},ced:v=>{CE.desc=v},cex:v=>{CE.x=v}
 };
 document.addEventListener('input',e=>{const t=e.target,i=t.dataset&&t.dataset.i;if(i&&INP[i])INP[i](t.value,t)});
 const CHG={
