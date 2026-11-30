@@ -9,6 +9,12 @@
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="theme-color" content="#090d12">
+<script>
+/* 화면 테마를 그리기 전에 먼저 적용해서 깜빡임을 막아요 (기기마다 따로 저장) */
+(function(){var t='dark';try{t=localStorage.getItem('workout-theme')||'dark'}catch(e){}
+if(t==='system')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';
+document.documentElement.dataset.theme=t;})();
+</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -17,6 +23,13 @@
 <style>
 /* 레이아웃: 하단 탭바 5개(홈·운동·기록·리뷰·MY) + 단일 열 카드. 다크 단일 테마, 초록 포인트 */
 :root{--bg:#090d12;--sf:#111820;--sf2:#18212b;--bd:#232f3c;--tx:#edf2f6;--mu:#8997a7;--ac:#22d6a5;--act:#04150f;--acs:rgba(34,214,165,.14);--wn:#ff6b6b;--wns:rgba(255,107,107,.12);--bl:#8aa2ff;--bls:rgba(138,162,255,.13);--mc:#ff5a5f;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+/* 라이트 테마: MY → 화면 테마에서 바꿔요 */
+:root[data-theme="light"]{--bg:#f3f5f8;--sf:#ffffff;--sf2:#eef1f5;--bd:#d8dee6;--tx:#121821;--mu:#5d6878;--ac:#0fa57b;--act:#ffffff;--acs:rgba(15,165,123,.12);--wn:#d9363e;--wns:rgba(217,54,62,.08);--bl:#4263eb;--bls:rgba(66,99,235,.09);--mc:#ef3b42;color-scheme:light}
+:root[data-theme="light"] .card.g{border-color:rgba(15,165,123,.35)}
+:root[data-theme="light"] .card.w{border-color:rgba(217,54,62,.3)}
+:root[data-theme="light"] .card.b,:root[data-theme="light"] .ban{border-color:rgba(66,99,235,.3)}
+:root[data-theme="light"] .chip.p2{color:#c92a2a}
+:root[data-theme="light"] #sheet{background:rgba(20,30,40,.35)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 "Noto Sans KR",system-ui,-apple-system,sans-serif;-webkit-tap-highlight-color:transparent}
@@ -59,7 +72,7 @@ img.th{padding:3px}
 .zoom{position:relative;display:block;width:100%;padding:0;border:0;background:none}
 .zoom .pl{position:absolute;right:8px;bottom:8px;width:34px;height:34px;border-radius:50%;background:rgba(9,13,18,.75);display:grid;place-items:center;color:var(--ac)}
 .zoom .pl svg{width:16px;height:16px}
-#lb{position:fixed;inset:0;background:rgba(5,8,12,.985);z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px))}
+#lb{position:fixed;inset:0;background:var(--bg);z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px))}
 .lbh{display:flex;align-items:center;width:min(100%,460px);gap:8px;margin-bottom:8px}
 .lbv{position:relative;width:min(100%,460px);flex:1;max-height:62vh;min-height:240px}
 .lbv img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
@@ -240,6 +253,15 @@ let tT=0;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('show'),2000)}
 const APP_VERSION='2.4.0';
 const K_KEY='anthropic-api-key';
+const K_THEME='workout-theme';
+const ps=p=>document.documentElement.dataset.theme==='light'?p.replace('pose/','pose-light/'):p;
+const themeGet=()=>{try{return localStorage.getItem(K_THEME)||'dark'}catch(e){return 'dark'}};
+function themeApply(){
+  const t=themeGet(),r=t==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):t;
+  document.documentElement.dataset.theme=r;
+  const m=document.querySelector('meta[name=theme-color]');if(m)m.content=r==='light'?'#f3f5f8':'#090d12';
+}
+try{matchMedia('(prefers-color-scheme: light)').addEventListener('change',()=>{if(themeGet()==='system')themeApply()})}catch(e){}
 const keyGet=()=>{try{return localStorage.getItem(K_KEY)||''}catch(e){return ''}};
 const keySet=v=>{try{if(v)localStorage.setItem(K_KEY,v);else localStorage.removeItem(K_KEY)}catch(e){}};
 const NATIVE=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
@@ -360,7 +382,7 @@ function figSide(pri,sec2){
   const g=BODY[side].map(([m,pts])=>pts.map(p=>`<polygon points="${p}" fill="${col(m)}" stroke="var(--sf2)" stroke-width="8" stroke-linejoin="round"/>`).join('')).join('');
   return `<svg viewBox="${legs?'-40 0 1080 2000':'-60 180 1120 980'}" aria-hidden="true">${g}</svg>`;
 }
-const thumb=(n,c)=>{const id=EXMAP[n],im=id&&EXIMG[id];if(im)return `<img class="th ${c||''}" src="${im[1]}" alt="">`;const m=musOf(n);return `<div class="th fg ${c||''}">${figSide(m[0],m[1])}</div>`};
+const thumb=(n,c)=>{const id=EXMAP[n],im=id&&EXIMG[id];if(im)return `<img class="th ${c||''}" src="${ps(im[1])}" alt="">`;const m=musOf(n);return `<div class="th fg ${c||''}">${figSide(m[0],m[1])}</div>`};
 const MG={'chest':'가슴','front-deltoids':'어깨','back-deltoids':'어깨','biceps':'팔','triceps':'팔','forearm':'팔','abs':'복근','obliques':'복근','trapezius':'등','upper-back':'등','lower-back':'등','glutes':'하체','quads':'하체','hamstrings':'하체','adductors':'하체','calves':'하체'};
 /* 운동별 자극 부위: [주 자극, 보조] */
 const MUSL=[['chest','가슴'],['front-deltoids','어깨(앞·옆)'],['back-deltoids','어깨(뒤)'],['trapezius','승모근'],['upper-back','등(광배)'],['lower-back','허리'],['biceps','이두'],['triceps','삼두'],['forearm','전완'],['abs','복근'],['obliques','옆구리'],['glutes','엉덩이'],['quads','허벅지 앞'],['hamstrings','허벅지 뒤'],['adductors','허벅지 안쪽'],['calves','종아리']];
@@ -476,7 +498,7 @@ function vDetail(p){
   return hdr(n)+
 `<div class="card">${figM(musOf(n)[0],musOf(n)[1],'bigfig')}<div class="lg"><span><i style="background:var(--mc)"></i>주 자극</span><span><i style="background:rgba(255,90,95,.42)"></i>보조 자극</span></div>
 <div class="mu" style="text-align:center;margin-top:4px">${esc(musOf(n)[0].map(m=>(MUSL.find(x=>x[0]===m)||[0,m])[1]).join(' · ')||'자극 부위 정보 없음')}</div></div>
-<div class="card">${im.length?`<div class="photos"><figure><button class="zoom" data-a="lb" data-p="${esc(n)}" aria-label="${esc(n)} 동작 크게 보기"><img class="th l" src="${im[0]}" alt="${esc(n)} 시작 자세"></button><figcaption>시작 자세</figcaption></figure><figure><button class="zoom" data-a="lb" data-p="${esc(n)}" aria-label="${esc(n)} 동작 크게 보기"><img class="th l" src="${im[1]}" alt="${esc(n)} 끝 자세"><span class="pl">${ic('play')}</span></button><figcaption>끝 자세 · 눌러서 동작 보기</figcaption></figure></div>`:''}
+<div class="card">${im.length?`<div class="photos"><figure><button class="zoom" data-a="lb" data-p="${esc(n)}" aria-label="${esc(n)} 동작 크게 보기"><img class="th l" src="${ps(im[0])}" alt="${esc(n)} 시작 자세"></button><figcaption>시작 자세</figcaption></figure><figure><button class="zoom" data-a="lb" data-p="${esc(n)}" aria-label="${esc(n)} 동작 크게 보기"><img class="th l" src="${ps(im[1])}" alt="${esc(n)} 끝 자세"><span class="pl">${ic('play')}</span></button><figcaption>끝 자세 · 눌러서 동작 보기</figcaption></figure></div>`:''}
 <div style="margin-top:10px"><span class="tag">${esc(c.p||c.g||'기타')}</span><span class="tag b">${esc(eqLabel(n)||'기구 없음')}</span></div>
 ${im.length?'<div class="mu" style="margin-top:6px">동작 그림: Everkinetic (CC BY-SA 4.0)을 앱 스타일로 다시 칠했어요. 빨간 부분이 자극 부위예요.</div>':''}</div>
 <div class="card"><div class="mu">추천 세트</div><div style="font-weight:700;margin-top:2px">${esc(c.desc||'-')}</div>
@@ -673,6 +695,8 @@ function vMy(){
   return `<div class="card"><div class="row"><div class="av">${esc((ST.name||'나').slice(0,1))}</div><div class="sp"><div class="h2">${esc(ST.name||'이름 없음')}</div><div class="mu">${esc(sub||'키·몸무게를 입력해보세요')}</div></div><button class="btn sm sub" data-a="pedit">편집</button></div>
 <div class="card" style="margin:12px 0 0;background:var(--sf2)"><div class="mu">목표</div><b>${esc(ST.goal)}</b></div></div>
 ${syncCard()}
+<div class="card"><div class="row" style="margin-bottom:10px"><b class="sp">화면 테마</b><span class="mu">이 기기에만 적용돼요</span></div>
+<div class="seg" style="margin:0">${[['dark','🌙 다크'],['light','☀️ 라이트'],['system','📱 시스템']].map(t=>`<button class="${themeGet()===t[0]?'on':''}" data-a="theme" data-p="${t[0]}">${t[1]}</button>`).join('')}</div></div>
 ${sec('내 운동 설정')}<div class="card" style="padding:4px 14px">
 ${L('운동 목표',ST.goal,'pedit')}${L('운동 장소',ST.place,'toenv')}${L('운동 가능 시간',ST.mins+'분','pedit')}${L('주 운동 횟수','주 '+ST.perWeek+'회','pedit')}${L('기본 휴식 시간',ST.restSec+'초','pedit')}${L('싫어하는 운동',ST.dislike||'없음','pedit')}</div>
 <div class="card" style="padding:4px 14px">${L('운동 환경','','toenv')}${L('알림 설정','','go','alarm')}${L('운동 강도(RIR) 안내','','go','rir')}${L('백업 / 불러오기','','bak')}${L('AI 질문 설정',keyGet()?'키 저장됨':'꺼짐','keyedit')}</div>
@@ -732,7 +756,7 @@ function lbHtml(){
   const n=LB.n,im=EXIMG[EXMAP[n]],m=musOf(n);
   const cls=LB.mode==='0'?'s0':LB.mode==='1'?'s1':LB.pause?'ps':'';
   return `<div class="lbh"><b class="sp" style="font-size:17px">${esc(n)}</b><button class="ib" data-a="lbx" aria-label="닫기"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-<div class="lbv ${cls}" style="--spd:${LB.slow?'4.2s':'2.6s'}"><img class="a" src="${im[0]}" alt="${esc(n)} 시작 자세"><img class="b" src="${im[1]}" alt="${esc(n)} 끝 자세"></div>
+<div class="lbv ${cls}" style="--spd:${LB.slow?'4.2s':'2.6s'}"><img class="a" src="${ps(im[0])}" alt="${esc(n)} 시작 자세"><img class="b" src="${ps(im[1])}" alt="${esc(n)} 끝 자세"></div>
 <div class="lbc"><button class="chip ${LB.mode==='a'?'on':''}" data-a="lbm" data-p="a">${LB.mode==='a'&&!LB.pause?'❚❚ 일시정지':'▶ 재생'}</button><button class="chip ${LB.slow?'on':''}" data-a="lbs">느리게</button><button class="chip ${LB.mode==='0'?'on':''}" data-a="lbm" data-p="0">시작 자세</button><button class="chip ${LB.mode==='1'?'on':''}" data-a="lbm" data-p="1">끝 자세</button></div>
 <div class="lbm">${figM(m[0],m[1])}<div class="sp"><div class="mu">주 자극</div><b>${esc(m[0].map(x=>(MUSL.find(y=>y[0]===x)||[0,x])[1]).join(' · ')||'-')}</b>${m[1].length?`<div class="mu" style="margin-top:4px">보조: ${esc(m[1].map(x=>(MUSL.find(y=>y[0]===x)||[0,x])[1]).join(' · '))}</div>`:''}</div></div>`;
 }
@@ -1098,6 +1122,7 @@ psave:()=>{
 bak:()=>openSheet(backupHtml()),
 keyedit:()=>openSheet(keyHtml()),
 gsignin:()=>signIn(),
+theme:p=>{try{localStorage.setItem(K_THEME,p)}catch(e){}themeApply();render()},
 lb:p=>lbOpen(p),lbx:()=>lbClose(),
 lbm:p=>{if(p==='a'){if(LB.mode==='a')LB.pause=!LB.pause;else{LB.mode='a';LB.pause=false}}else LB.mode=p;lbDraw()},
 lbs:()=>{LB.slow=!LB.slow;LB.mode='a';LB.pause=false;lbDraw()},
@@ -1164,7 +1189,7 @@ hardest:v=>{RVD.hardest=v},
 altime:v=>{if(v){ST.al.planTime=v;saveST()}}
 };
 document.addEventListener('change',e=>{const t=e.target,c=t.dataset&&t.dataset.c;if(c&&CHG[c])CHG[c](t.value,t)});
-render();
+themeApply();render();
 
 /* 안드로이드 뒤로가기: 시트 닫기 → 이전 화면 → 홈 탭 → 앱 종료 */
 if(NATIVE&&window.Capacitor.Plugins.App){

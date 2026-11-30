@@ -65,7 +65,7 @@ def ell_mask(shape, items):
         m = np.maximum(m, np.clip(1.15 - d, 0, 1) ** 0.7)
     return m
 
-def render_spec(path, spec, out=None):
+def render_spec(path, spec, out=None, body=None, linec=None, sec=None):
     """spec: {'bg':[칸 번호], 'fill':[타원], 'p':[타원], 's':[타원]}"""
     a, line, bg, interior, cells, nc = masks(path)
     h, w = a.shape
@@ -76,16 +76,17 @@ def render_spec(path, spec, out=None):
         interior = interior | ((ell_mask(a.shape, spec['fill']) > 0.5) & ~line)
     rgb = np.zeros((h, w, 3), np.float32)
     alpha = np.zeros((h, w), np.float32)
-    rgb[interior] = BODY
+    BODYC, LINEC, SECC = body or BODY, linec or LINE, sec or SEC
+    rgb[interior] = BODYC
     alpha[interior] = 1
-    for key, col, k in (('s', SEC, 0.75), ('p', PRI, 0.88)):
+    for key, col, k in (('s', SECC, 0.75), ('p', PRI, 0.88)):
         m = ell_mask(a.shape, spec.get(key)) * interior * k
         for c in range(3):
             rgb[..., c] = rgb[..., c] * (1 - m) + col[c] * m
     lm = Image.fromarray((line * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.6))
     la = np.array(lm).astype(np.float32) / 255
     for c in range(3):
-        rgb[..., c] = rgb[..., c] * (1 - la) + LINE[c] * la
+        rgb[..., c] = rgb[..., c] * (1 - la) + LINEC[c] * la
     alpha = np.maximum(alpha, la)
     out_a = np.dstack([rgb, alpha * 255]).clip(0, 255).astype(np.uint8)
     img = Image.fromarray(out_a, 'RGBA').resize((w // SCALE, h // SCALE), Image.LANCZOS)

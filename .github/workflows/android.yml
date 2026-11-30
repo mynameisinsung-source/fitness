@@ -73,7 +73,16 @@ jobs:
           OWNER="${{ github.repository_owner }}"
           REPO="${{ github.event.repository.name }}"
           WEB="https://${OWNER,,}.github.io/${REPO}/"
+          # CHANGELOG.md 에서 이 버전 칸(## vX.Y.Z ...)부터 다음 칸 전까지를 꺼내요
+          awk -v v="## v${VER}" 'index($0,v)==1{f=1;next} /^## v/{if(f)exit} f' CHANGELOG.md | sed '/./,$!d' > changes.md
           {
+            if [ -s changes.md ]; then
+              echo "## ✨ 변경사항"
+              cat changes.md
+              echo
+            else
+              echo "::warning::CHANGELOG.md 에 v${VER} 내용이 없어요" >&2
+            fi
             echo "## 📱 안드로이드"
             echo "휴대폰에서 아래 **workout-log.apk** 를 눌러 내려받아 설치하세요. 깔린 앱 위에 덮어 설치하면 기록은 그대로 남아요."
             echo
