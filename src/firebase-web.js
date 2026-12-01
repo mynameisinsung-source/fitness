@@ -22,7 +22,7 @@ const ref = path => doc(db, ...path.split('/'));
 
 // 제미나이: Firebase AI Logic(Gemini Developer API)을 통해 불러서 사용자 API 키가 필요 없어요
 const ai = getAI(app, { backend: new GoogleAIBackend() });
-const MODELS = ['gemini-2.5-flash', 'gemini-flash-latest'];
+const MODELS = ['gemini-flash-latest'];
 
 window.FBWEB = {
   async ask(prompt, onText) {

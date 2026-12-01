@@ -1,6 +1,6 @@
 /* 운동 기록 서비스 워커: 앱 파일을 캐시해 오프라인에서도 열리게 해요.
    앱을 수정해 배포할 때는 VERSION을 올려주세요. */
-const VERSION = 'v2.8.1';
+const VERSION = 'v2.8.2';
 const CACHE = 'workout-' + VERSION;
 const ASSETS = [
   './',

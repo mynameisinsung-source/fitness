@@ -273,7 +273,7 @@ const ld=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?
 const sv=(k,v)=>{try{if(typeof syncStamp==='function')syncStamp(k,v);localStorage.setItem(k,JSON.stringify(v));if(typeof syncSoon==='function')syncSoon(k);return true}catch(e){toast('저장에 실패했어요. 백업으로 파일을 보관해두세요');return false}};
 let tT=0;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('show'),2000)}
-const APP_VERSION='2.8.1';
+const APP_VERSION='2.8.2';
 const K_KEY='gemini-api-key';
 const K_THEME='workout-theme';
 const ps=p=>document.documentElement.dataset.theme==='light'?p.replace('pose/','pose-light/'):p;
@@ -1191,13 +1191,13 @@ function syncCard(){
 }
 
 /* ===== 앱 전용: Gemini 질문 · 파일 저장 ===== */
-const GEMINI_MODELS=['gemini-flash-latest','gemini-2.5-flash'];
+const GEMINI_MODELS=['gemini-flash-latest'];
 async function askGemini(prompt,onText){
   if(!keyGet()){
     const F=await fbAi();if(!F){const e=new Error('load');e.code='load';throw e}
     try{return await F.ask(prompt,onText)}
     catch(err){const m=String(err&&err.message||err),e=new Error(m);
-      e.code=/api-not-enabled|has not been used|is disabled|AI Logic|firebasevertexai|PERMISSION_DENIED/i.test(m)?'ai-off':/quota|429|RESOURCE_EXHAUSTED/i.test(m)?429:/503|overloaded|UNAVAILABLE/i.test(m)?503:'ai';
+      e.code=/quota|429|RESOURCE_EXHAUSTED/i.test(m)?429:/503|\b500\b|overloaded|high demand|UNAVAILABLE|INTERNAL/i.test(m)?503:/api-not-enabled|has not been used|is disabled|AI Logic|firebasevertexai|PERMISSION_DENIED|App Check/i.test(m)?'ai-off':'ai';
       e.detail=m.slice(0,160);throw e}
   }
   /* 개인 키를 넣은 경우: Gemini API를 직접 호출 */
