@@ -273,7 +273,7 @@ const ld=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?
 const sv=(k,v)=>{try{if(typeof syncStamp==='function')syncStamp(k,v);localStorage.setItem(k,JSON.stringify(v));if(typeof syncSoon==='function')syncSoon(k);return true}catch(e){toast('저장에 실패했어요. 백업으로 파일을 보관해두세요');return false}};
 let tT=0;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('show'),2000)}
-const APP_VERSION='2.8.0';
+const APP_VERSION='2.8.1';
 const K_KEY='gemini-api-key';
 const K_THEME='workout-theme';
 const ps=p=>document.documentElement.dataset.theme==='light'?p.replace('pose/','pose-light/'):p;
@@ -980,7 +980,7 @@ function ceSave(){
 }
 
 /* AI로 운동 채우기 + 관리자에게 추가 요청 메일 (Formspree) */
-const REQUEST_FORM_ID=''; // Formspree 폼 ID (예: 'xyzabcd'). 비어 있으면 메일은 보내지 않아요.
+const REQUEST_FORM_ID='xbgonjlk'; // Formspree 폼 ID. 비우면 메일을 보내지 않아요.
 async function ceAi(){
   const n=CE.n.trim();if(!n){toast('운동 이름을 먼저 입력해주세요');return}
   if(!aiConsent()){openSheet(consentHtml(()=>'ceaigo'));return}
