@@ -45,6 +45,7 @@ Claude 아티팩트로 쓰던 운동 기록을 웹 앱(PWA)과 안드로이드 �
 | `icons/` | 앱 아이콘 |
 | `ex/` | 운동 동작 그림 원본 (선 그림) |
 | `pose/` | 앱에서 쓰는 동작 그림 — `python3 scripts/build_poses.py`로 `ex/`와 `scripts/pose_spec.json`(자극 부위 위치)에서 만들어요 |
+| `data/wger-exercises.json` | AI 코치가 참고하는 운동 정보 — `python3 scripts/build_wger.py <wger fixtures 폴더>`로 만들어요 |
 | `android/` | 안드로이드(Capacitor) 프로젝트 — GitHub Actions가 APK를 만들어 Releases에 올려요 |
 
 ## 이용약관·개인정보 처리방침
@@ -55,3 +56,4 @@ Claude 아티팩트로 쓰던 운동 기록을 웹 앱(PWA)과 안드로이드 �
 
 - 동작 그림: [Everkinetic](https://github.com/everkinetic/data) (CC BY-SA 4.0) — 색을 바꾸고 자극 부위를 칠한 `pose/` 그림도 같은 라이선스(CC BY-SA 4.0)를 따라요
 - 근육 그림: react-body-highlighter (MIT)
+- 운동 정보(AI 참고 자료): [wger](https://wger.de) 운동 데이터베이스 (CC BY-SA, `data/WGER-CREDITS.md`) — 줄여 만든 `data/wger-exercises.json`도 CC BY-SA 4.0을 따라요
