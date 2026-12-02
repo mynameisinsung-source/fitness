@@ -273,7 +273,7 @@ const ld=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?
 const sv=(k,v)=>{try{if(typeof syncStamp==='function')syncStamp(k,v);localStorage.setItem(k,JSON.stringify(v));if(typeof syncSoon==='function')syncSoon(k);return true}catch(e){toast('저장에 실패했어요. 백업으로 파일을 보관해두세요');return false}};
 let tT=0;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('show'),2000)}
-const APP_VERSION='2.9.4';
+const APP_VERSION='2.9.5';
 const K_KEY='gemini-api-key';
 const K_THEME='workout-theme';
 const ps=p=>document.documentElement.dataset.theme==='light'?p.replace('pose/','pose-light/'):p;
@@ -1361,7 +1361,7 @@ function syncCard(){
 }
 
 /* ===== 앱 전용: Gemini 질문 · 파일 저장 ===== */
-const GEMINI_MODELS=['gemini-flash-latest'];
+const GEMINI_MODELS=['gemini-flash-latest','gemini-3-flash-preview']; // 앞 모델이 없거나 혼잡하면 다음 모델로
 async function askGemini(prompt,onText){
   if(!keyGet()){
     const F=await fbAi();if(!F){const e=new Error('load');e.code='load';throw e}
@@ -1377,7 +1377,7 @@ async function askGemini(prompt,onText){
       method:'POST',headers:{'content-type':'application/json','x-goog-api-key':keyGet()},
       body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{maxOutputTokens:2048,temperature:0.6}})
     });
-    if(res.status===404){last=res;continue} // 모델 이름이 바뀐 경우 다음 후보로
+    if(res.status===404||res.status===500||res.status===503){last=res;continue} // 모델 이름이 바뀌었거나 혼잡하면 다음 후보로
     if(!res.ok){const e=new Error('http_'+res.status);e.code=res.status;try{e.detail=(await res.json()).error.message}catch(_){}throw e}
     const rd=res.body.getReader(),dec=new TextDecoder();let buf='',text='',block=null;
     for(;;){
@@ -1397,7 +1397,7 @@ async function askGemini(prompt,onText){
     if(block&&!text)text='이 질문에는 답할 수 없어요. 질문을 바꿔서 다시 시도해주세요.';
     return text;
   }
-  const e=new Error('model');e.code=404;throw e;
+  const e=new Error('model');e.code=last&&last.status!==404?503:404;throw e;
 }
 const blobToB64=blob=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(blob)});
 async function saveFile(blob,name){
