@@ -273,7 +273,7 @@ const ld=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?
 const sv=(k,v)=>{try{if(typeof syncStamp==='function')syncStamp(k,v);localStorage.setItem(k,JSON.stringify(v));if(typeof syncSoon==='function')syncSoon(k);return true}catch(e){toast('저장에 실패했어요. 백업으로 파일을 보관해두세요');return false}};
 let tT=0;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('show'),2000)}
-const APP_VERSION='2.9.1';
+const APP_VERSION='2.9.2';
 const K_KEY='gemini-api-key';
 const K_THEME='workout-theme';
 const ps=p=>document.documentElement.dataset.theme==='light'?p.replace('pose/','pose-light/'):p;
@@ -485,8 +485,9 @@ const K_ONB='workout-onboarded';
 const onboarded=()=>{try{return localStorage.getItem(K_ONB)==='1'}catch(e){return true}};
 const setOnboarded=()=>{try{localStorage.setItem(K_ONB,'1')}catch(e){}};
 const GLOGO='<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.2-8.5 2.2-6.2 0-11.5-4.1-13.4-9.8l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>';
-function vWelcome(){
-  return `<div class="wel"><div class="logo"><svg class="i" viewBox="0 0 24 24">${ICO.ex}</svg></div>
+function vWelcome(p){
+  const pv=p&&p.pv;
+  return `${pv?`<div class="row" style="padding:4px 0"><span class="mu sp" style="font-size:12px">시작 화면 미리보기</span><button class="lnk" data-a="back">닫기</button></div>`:''}<div class="wel"><div class="logo"><svg class="i" viewBox="0 0 24 24">${ICO.ex}</svg></div>
 <h1>운동 기록</h1><div class="mu" style="text-align:center">루틴부터 기록, 분석까지 한 곳에서</div>
 <div class="feat"><div><i>📋</i><span>요일별 루틴과 세트 기록, 휴식 타이머</span></div><div><i>📈</i><span>성장 그래프와 운동 후 분석·피드백</span></div><div><i>☁️</i><span>구글 계정으로 휴대폰·PC 기록 동기화</span></div></div>
 <button class="btn gbtn" data-a="welgoogle">${GLOGO}Google로 시작하기</button>
@@ -789,7 +790,7 @@ ${syncCard()}
 <div class="seg" style="margin:0">${[['light','☀️ 라이트'],['dark','🌙 다크'],['system','🔄 자동']].map(t=>`<button class="${themeGet()===t[0]?'on':''}" data-a="theme" data-p="${t[0]}">${t[1]}</button>`).join('')}</div></div>
 ${sec('내 운동 설정')}<div class="card" style="padding:4px 14px">
 ${L('운동 목표',ST.goal,'sedit','goal')}${L('운동 가능 시간',ST.mins+'분','sedit','mins')}${L('주 운동 횟수','주 '+ST.perWeek+'회','sedit','week')}${L('기본 휴식 시간',fmtSec(ST.restSec),'sedit','rest')}${L('싫어하는 운동',ST.dislike||'없음','sedit','dislike')}</div>
-<div class="card" style="padding:4px 14px">${L('운동 환경','','toenv')}${L('알림 설정','','go','alarm')}${L('운동 강도(RIR) 안내','','go','rir')}${L('백업 / 불러오기','','bak')}${L('AI 코치 설정',keyGet()?'개인 키 사용':'기본','keyedit')}${L('이용약관 및 개인정보 처리방침','','go','terms')}</div>
+<div class="card" style="padding:4px 14px">${L('운동 환경','','toenv')}${L('알림 설정','','go','alarm')}${L('운동 강도(RIR) 안내','','go','rir')}${L('백업 / 불러오기','','bak')}${L('AI 코치 설정',keyGet()?'개인 키 사용':'기본','keyedit')}${L('이용약관 및 개인정보 처리방침','','go','terms')}${L('시작 화면 다시 보기','','welpv')}</div>
 <div class="mu" style="text-align:center">${AUTH?'기록이 구글 계정에 저장되고 있어요.':'구글로 로그인하면 기록이 계정에 저장돼요.'}<br>운동 기록 앱 v${APP_VERSION}<br>동작 그림: Everkinetic (CC BY-SA 4.0) · 근육 그림: react-body-highlighter (MIT)</div>`;
 }
 let ENV=null;
@@ -1485,11 +1486,12 @@ sesave:()=>{
   saveST();closeSheet();render();toast('저장했어요');
 },
 bak:()=>openSheet(backupHtml()),
+welpv:()=>go('welcome',{pv:1}),
 keyedit:()=>openSheet(keyHtml()),
 gsignin:()=>signIn(),
-welgoogle:()=>signIn(),
-welguest:()=>{setOnboarded();stack=[{v:'home',p:{}}];render();toast('게스트로 시작했어요. 기록은 이 기기에 저장돼요')},
-welterms:()=>{stack=[{v:'welcome',p:{}},{v:'terms',p:{}}];render();toTop()},
+welgoogle:()=>{if(AUTH&&cur().p.pv){back();toast('이미 구글로 로그인되어 있어요');return}signIn()},
+welguest:()=>{if(cur().p.pv){back();toast('미리보기를 닫았어요');return}setOnboarded();stack=[{v:'home',p:{}}];render();toast('게스트로 시작했어요. 기록은 이 기기에 저장돼요')},
+welterms:()=>{if(cur().p.pv){go('terms');return}stack=[{v:'welcome',p:{}},{v:'terms',p:{}}];render();toTop()},
 wtsave:()=>{const v=num($('#wtin').value);if(!(v>20&&v<400)){toast('몸무게를 확인해주세요');return}WT[today()]={kg:Math.round(v*10)/10,u:Date.now()};sv(K_WT,WT);ST.weight=String(Math.round(v*10)/10);saveST();render();toast('저장했어요')},
 wtdel:(p,b)=>{if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='삭제?';return}WT[p]={kg:null,u:Date.now()};sv(K_WT,WT);const l=wtList();if(l.length){ST.weight=String(l[l.length-1].kg);saveST()}render()},
 wtr:p=>{WTR=p;render()},
