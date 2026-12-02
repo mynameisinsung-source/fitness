@@ -273,7 +273,7 @@ const ld=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?
 const sv=(k,v)=>{try{if(typeof syncStamp==='function')syncStamp(k,v);localStorage.setItem(k,JSON.stringify(v));if(typeof syncSoon==='function')syncSoon(k);return true}catch(e){toast('저장에 실패했어요. 백업으로 파일을 보관해두세요');return false}};
 let tT=0;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('show'),2000)}
-const APP_VERSION='2.9.0';
+const APP_VERSION='2.9.1';
 const K_KEY='gemini-api-key';
 const K_THEME='workout-theme';
 const ps=p=>document.documentElement.dataset.theme==='light'?p.replace('pose/','pose-light/'):p;
@@ -619,6 +619,7 @@ ${e.sets.length?`<table class="st"><tr><th>세트</th><th>중량</th><th>횟수<
 <button class="btn" data-a="done">세트 완료</button>
 <div class="rest"><span class="mu">휴식</span><button class="ra" data-a="radj" data-p="${esc(e.n)}|-15" aria-label="휴식 15초 줄이기">−15</button><b id="rest">${fmtS(rl)}</b><button class="ra" data-a="radj" data-p="${esc(e.n)}|15" aria-label="휴식 15초 늘리기">+15</button><button data-a="rest" aria-label="${SS.rest.run?'휴식 일시정지':'휴식 시작'}">${ic(SS.rest.run?'pause':'play')}</button></div>
 <div class="mu" style="margin-top:6px">이 운동 휴식 ${fmtS(restFor(e.n))}${ST.restBy&&ST.restBy[e.n]?'':' (기본값)'} · ±로 바꾸면 다음에도 이 운동에 적용돼요</div></div>
+<button class="btn sub" data-a="sqopen">✨ 이 운동 AI 코치에게 질문</button>
 <div class="row" style="gap:8px">${SS.idx>0?`<button class="btn sub sp" data-a="prev">이전 운동</button>`:''}<button class="btn sub sp" data-a="next">${SS.idx<n-1?'다음 운동':'운동 완료'}</button></div>
 <div class="row" style="justify-content:space-between;margin-top:6px"><button class="btn ghost" style="width:auto" data-a="go" data-p="sub">기구를 쓸 수 없어요</button><button class="btn ghost" style="width:auto;${ENDARM?'color:var(--wn)':''}" data-a="end">${ENDARM?'한 번 더 누르면 종료':'운동 종료'}</button></div>`;
 }
@@ -657,6 +658,35 @@ setInterval(()=>{
     render();
   }
 },1000);
+
+/* ===== AI 코치 질문 (리뷰 화면 · 운동 중 공용) ===== */
+let SQ='';
+const SQ_PRESET=['다음 세트 무게를 어떻게 할까요?','이 운동 자세 팁 알려주세요','지금 자극이 잘 안 와요','통증이 있어요. 계속해도 될까요?'];
+function sqHtml(){
+  const e=SS&&!SS.fin&&SS.ex[SS.idx];if(!e)return '';
+  return `<div class="h2">✨ AI 코치에게 질문</div><div class="mu">${esc(e.n)} · 오늘 한 세트와 최근 기록을 같이 보내요</div>
+<div class="chips" style="margin-top:10px">${SQ_PRESET.map(t=>`<button class="chip" data-a="sqq" data-p="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+<textarea id="sqq" placeholder="예: 3세트에서 횟수가 많이 떨어졌어요">${esc(SQ)}</textarea>
+<button class="btn" data-a="sqgo" id="sqgo">물어보기</button><div id="sqa" style="white-space:pre-wrap;margin-top:12px;font-size:15px"></div><div class="mu aino" id="sqan" hidden>AI가 만든 답변이에요. 참고용으로만 활용하세요.</div>
+<button class="btn ghost" data-a="shx">닫기</button>`;
+}
+/* 지금 하고 있는 운동의 오늘 세트 */
+function sqLive(e){
+  const cu=curOf(e),done=e.sets.map((x,i)=>{const p=e.sets[i-1],g=x.t&&p&&p.t?(x.t-p.t)/1000:0;return wtxt(x)+'×'+num(x.r)+(x.rir!==''&&x.rir!=null?'(RIR '+x.rir+')':'')+(g>5&&g<900?' [앞 세트와 '+fmtSec(g)+']':'')});
+  return '\n\n[지금 운동 중이야. 세트 사이 휴식 중에 보는 거니까 2~4줄로 아주 짧고 바로 쓸 수 있게 답해줘.]\n오늘 이 운동: 목표 '+e.plan+'세트, 한 세트: '+(done.join(', ')||'아직 없음')+'\n다음 세트 입력값: '+(num(cu.w)?wtxt(cu)+'×':'')+(num(cu.r)||'-')+'회 · 계획 휴식 '+fmtSec(restFor(e.n));
+}
+async function coachAsk(ex,q,live,out,btn,note){
+  if(!out)return;
+  if(!navigator.onLine){out.textContent='오프라인 상태예요. 인터넷에 연결된 뒤 다시 시도해주세요.';return}
+  const a=logs.filter(l=>l.ex===ex&&!(live&&SS&&l.date===SS.date)).sort(cmpD),ds=[...new Set(a.map(l=>l.date))].sort(),lg=ds.length?exOn(ex,ds[ds.length-1]):null,fb=lg?suggest(lg).t:'';
+  const hist=a.slice(0,6).map(l=>l.date+': '+l.sets.map(x=>wtxt(x)+'×'+num(x.r)+(x.rir!==''&&x.rir!=null?'(RIR '+x.rir+')':'')).join(', ')+(gaps(l.sets).length?' [세트 간 평균 '+fmtSec(gaps(l.sets).reduce((p,q)=>p+q,0)/gaps(l.sets).length)+', 계획 휴식 '+fmtSec(restFor(ex))+']':'')+(l.note?' (리뷰: '+l.note+')':'')).join('\n');
+  await wgLoad();
+  const prompt='너는 웨이트 트레이닝 코치야. 아래는 사용자의 운동 앱이 규칙 기반으로 만든 제안과 최근 기록이야. 사용자의 질문에 한국어로 짧고 구체적으로 답해줘. 세트 표기는 중량×횟수(RIR)이고 RIR은 한계까지 남은 횟수야. 통증이나 두통 같은 증상이 언급되면 무리하지 말고 필요하면 진료를 권해줘.\n\n운동: '+ex+'\n자동 제안: '+(fb||'-')+'\n최근 기록(최신순):\n'+(hist||'없음')+live+wgRef(ex,2)+'\n\n질문: '+q;
+  if(btn)btn.disabled=true;out.textContent='답변을 만드는 중…';if(note)note.hidden=true;
+  try{out.textContent=await askGemini(prompt,t=>{out.textContent=t})||'답변이 비어 있어요. 다시 시도해주세요.';if(note)note.hidden=false}
+  catch(e){const c=e&&e.code;out.textContent=c==='ai-off'?'AI 코치 기능이 아직 준비되지 않았어요. (관리자: Firebase 콘솔에서 AI Logic을 켜주세요)':c==='load'?'AI 코치를 불러오지 못했어요. 인터넷 연결을 확인해주세요.':c===400&&/API key/i.test(e.detail||'')||c===401||c===403?'개인 API 키가 올바르지 않아요. MY → AI 코치 설정에서 확인하거나 지워주세요.':c===429?'요청이 많아요(무료 한도 초과일 수 있어요). 잠시 후 다시 시도해주세요.':c===503?'서버가 혼잡해요. 잠시 후 다시 시도해주세요.':'답변을 가져오지 못했어요. 다시 시도해주세요.'+(e&&e.detail?'\n('+e.detail+')':'')}
+  if(btn)btn.disabled=false;
+}
 
 /* ===== 대체 운동 ===== */
 let SUBSEL=0;
@@ -1405,20 +1435,24 @@ rvd:p=>{RVSEL=p;stack[stack.length-1].p={date:p};render()},
 rvd2:p=>{RVSEL=p;tab('rv');stack[0].p={date:p};render()},
 apply:p=>{analyze(p).sug.forEach(s=>{ST.targets[s.ex]={w:s.w}});saveST();toast('다음 운동 목표 중량을 저장했어요')},
 ask:async()=>{
-  const ex=$('#qex').value,q=$('#qq').value.trim(),out=$('#qa'),btn=$('#qgo');
+  const ex=$('#qex').value,q=$('#qq').value.trim();
   if(!ex){toast('먼저 운동을 기록해주세요');return}
   if(!q){toast('질문을 입력해주세요');return}
-  if(!navigator.onLine){out.textContent='오프라인 상태예요. 인터넷에 연결된 뒤 다시 시도해주세요.';return}
-  const a=logs.filter(l=>l.ex===ex).sort(cmpD),lg=lastLog(ex),fb=lg?suggest(lg).t:'';
-  const hist=a.slice(0,6).map(l=>l.date+': '+l.sets.map(x=>wtxt(x)+'×'+num(x.r)+(x.rir!==''&&x.rir!=null?'(RIR '+x.rir+')':'')).join(', ')+(gaps(l.sets).length?' [세트 간 평균 '+fmtSec(gaps(l.sets).reduce((p,q)=>p+q,0)/gaps(l.sets).length)+', 계획 휴식 '+fmtSec(restFor(ex))+']':'')+(l.note?' (리뷰: '+l.note+')':'')).join('\n');
-  await wgLoad();
-  const prompt='너는 웨이트 트레이닝 코치야. 아래는 사용자의 운동 앱이 규칙 기반으로 만든 제안과 최근 기록이야. 사용자의 질문에 한국어로 짧고 구체적으로 답해줘. 세트 표기는 중량×횟수(RIR)이고 RIR은 한계까지 남은 횟수야. 통증이나 두통 같은 증상이 언급되면 무리하지 말고 필요하면 진료를 권해줘.\n\n운동: '+ex+'\n자동 제안: '+fb+'\n최근 기록(최신순):\n'+hist+wgRef(ex,2)+'\n\n질문: '+q;
   if(!aiConsent()){openSheet(consentHtml());return}
-  btn.disabled=true;out.textContent='답변을 만드는 중…';$('#qan').hidden=true;
-  try{out.textContent=await askGemini(prompt,t=>{out.textContent=t})||'답변이 비어 있어요. 다시 시도해주세요.';$('#qan').hidden=false}
-  catch(e){const c=e&&e.code;out.textContent=c==='ai-off'?'AI 코치 기능이 아직 준비되지 않았어요. (관리자: Firebase 콘솔에서 AI Logic을 켜주세요)':c==='load'?'AI 코치를 불러오지 못했어요. 인터넷 연결을 확인해주세요.':c===400&&/API key/i.test(e.detail||'')||c===401||c===403?'개인 API 키가 올바르지 않아요. MY → AI 코치 설정에서 확인하거나 지워주세요.':c===429?'요청이 많아요(무료 한도 초과일 수 있어요). 잠시 후 다시 시도해주세요.':c===503?'서버가 혼잡해요. 잠시 후 다시 시도해주세요.':'답변을 가져오지 못했어요. 다시 시도해주세요.'+(e&&e.detail?'\n('+e.detail+')':'')}
-  btn.disabled=false;
+  await coachAsk(ex,q,'',$('#qa'),$('#qgo'),$('#qan'));
 },
+/* 운동 중 질문 (시트) */
+sqopen:()=>openSheet(sqHtml()),
+sqq:p=>{const t=$('#sqq');if(t){t.value=p;t.focus()}},
+sqgo:async()=>{
+  const t=$('#sqq'),q=t?t.value.trim():'';SQ=q||SQ;
+  if(!SS||SS.fin||!SS.ex[SS.idx])return;
+  if(!SQ){toast('질문을 입력해주세요');return}
+  if(!aiConsent()){openSheet(consentHtml(()=>'sqok'));return}
+  const e=SS.ex[SS.idx];
+  await coachAsk(e.n,SQ,sqLive(e),$('#sqa'),$('#sqgo'),$('#sqan'));
+},
+sqok:()=>{try{localStorage.setItem(K_CONSENT,'1')}catch(e){}openSheet(sqHtml());ACT.sqgo()},
 lgm:p=>{LG={mode:p,off:0};render()},
 lgo:p=>{LG.off=Math.min(0,LG.off+ +p);render()},
 rm:(p,b)=>{
