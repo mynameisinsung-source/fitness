@@ -23,6 +23,7 @@ const ref = path => doc(db, ...path.split('/'));
 // 제미나이: Firebase AI Logic(Gemini Developer API)을 통해 불러서 사용자 API 키가 필요 없어요
 const ai = getAI(app, { backend: new GoogleAIBackend() });
 // 첫 모델이 혼잡(500/503)하면 다음 모델로 넘어가요. 같은 질문이라도 요청이 한 번 더 쓰여요
+// thinkingBudget 0: 답하기 전 '생각' 단계를 꺼서 토큰을 약 6분의 1로 줄여요 (짧은 코칭 답에는 충분해요)
 const MODELS = ['gemini-flash-latest', 'gemini-3-flash-preview'];
 
 window.FBWEB = {
@@ -31,15 +32,15 @@ window.FBWEB = {
     for (const m of MODELS) {
       let text = '';
       try {
-        const model = getGenerativeModel(ai, { model: m, generationConfig: { maxOutputTokens: 2048, temperature: 0.6 } });
+        const model = getGenerativeModel(ai, { model: m, generationConfig: { maxOutputTokens: 1024, temperature: 0.6, thinkingConfig: { thinkingBudget: 0 } } });
         const res = await model.generateContentStream(prompt);
         for await (const chunk of res.stream) { const t = chunk.text(); if (t) { text += t; onText(text); } }
         return text;
       } catch (e) {
         lastErr = e;
         if (text) throw e;
-        // 모델이 없거나 서버가 혼잡할 때만 다음 후보로 (답이 나오기 시작한 뒤의 오류는 그대로 알려요)
-        if (!/not found|404|is not supported|high demand|overloaded|UNAVAILABLE|\b50[03]\b|INTERNAL/i.test(String(e && e.message))) throw e;
+        // 모델이 없거나, 서버가 혼잡하거나, 이 모델의 무료 한도(모델마다 따로, 하루 20회 등)를 다 썼을 때만 다음 후보로 (답이 나오기 시작한 뒤의 오류는 그대로 알려요)
+        if (!/not found|404|is not supported|high demand|overloaded|UNAVAILABLE|\b50[03]\b|INTERNAL|429|quota|RESOURCE_EXHAUSTED/i.test(String(e && e.message))) throw e;
       }
     }
     throw lastErr;
