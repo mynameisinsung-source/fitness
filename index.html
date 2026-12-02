@@ -273,7 +273,7 @@ const ld=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?
 const sv=(k,v)=>{try{if(typeof syncStamp==='function')syncStamp(k,v);localStorage.setItem(k,JSON.stringify(v));if(typeof syncSoon==='function')syncSoon(k);return true}catch(e){toast('저장에 실패했어요. 백업으로 파일을 보관해두세요');return false}};
 let tT=0;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('show'),2000)}
-const APP_VERSION='2.9.2';
+const APP_VERSION='2.9.3';
 const K_KEY='gemini-api-key';
 const K_THEME='workout-theme';
 const ps=p=>document.documentElement.dataset.theme==='light'?p.replace('pose/','pose-light/'):p;
@@ -295,7 +295,7 @@ const EQ_ALL=['덤벨','바벨','스미스 머신','케이블','벤치','풀업 
 const AL0={plan:true,planTime:'07:00',rest:true};
 let logs=ld(K_LOG,[]);if(!Array.isArray(logs))logs=[];
 try{if(logs.length&&!localStorage.getItem('workout-onboarded'))localStorage.setItem('workout-onboarded','1')}catch(e){}
-let ST=Object.assign({name:'인성',height:'',weight:'',goal:'근육 증가',mins:60,perWeek:4,place:'헬스장',equip:EQ_ALL.slice(),todayEquip:null,dislike:'',restSec:90,targets:{},extra:null},ld(K_ST,{}));
+let ST=Object.assign({name:'인성',height:'',weight:'',goal:'근육 증가',mins:60,perWeek:4,place:'헬스장',equip:EQ_ALL.slice(),todayEquip:null,dislike:'',restSec:90,targets:{},extra:null,age:'',sex:'',exp:'',intensity:'',pain:[],prof:0},ld(K_ST,{}));
 ST.al=Object.assign({},AL0,ST.al||{});
 let RV=ld(K_RV,{});
 let SS=ld(K_SS,null);
@@ -495,6 +495,61 @@ function vWelcome(p){
 <div class="mu" style="text-align:center;font-size:12px;margin-top:4px">게스트는 기록이 이 기기에만 저장돼요. 나중에 MY에서 언제든 구글로 로그인할 수 있어요.</div>
 <div class="mu" style="text-align:center;font-size:12px;margin-top:14px">시작하면 <button class="lnk" style="font-size:12px" data-a="welterms">이용약관 및 개인정보 처리방침</button>에 동의하는 것으로 봐요.</div></div>`;
 }
+
+/* ===== 첫 실행 프로필 질문 (4장, 장마다 건너뛰기) ===== */
+const PLACES=[['헬스장','🏋️'],['집','🏠'],['야외·공원','🌳']];
+const PLACE_EQ={'헬스장':EQ_ALL.slice(),'집':['덤벨','밴드'],'야외·공원':['풀업 바']};
+const EXPS=['처음이에요','1년 미만','1~3년','3년 이상'];
+const INTENS=[['가볍게','여유 있게 · 한계까지 3회 이상 남기기'],['보통','적당히 힘들게 · 1~2회 남기기'],['강하게','한계 가까이 · 0~1회 남기기']];
+const PAINS=['목','어깨','팔꿈치','손목','허리','무릎','발목'];
+const MINS=[30,45,60,90,120];
+let PF=null;
+const pfInit=()=>{PF={height:ST.height||'',weight:ST.weight||'',age:ST.age||'',sex:ST.sex||'',place:ST.place||'헬스장',equip:(ST.equip||EQ_ALL).slice(),exp:ST.exp||'',goal:ST.goal||'근육 증가',intensity:ST.intensity||'',perWeek:ST.perWeek||4,mins:ST.mins||60,pain:(ST.pain||[]).slice(),dislike:ST.dislike||''}};
+const pfGrab=()=>{if(!PF)return;[['pfh','height'],['pfw','weight'],['pfa','age'],['pfd','dislike']].forEach(([id,k])=>{const e=document.getElementById(id);if(e)PF[k]=e.value.trim()})};
+function vProf(p){
+  if(!PF)pfInit();
+  const st=p.st||0,ch=(on,a,v,t,x)=>`<button class="chip ${on?'on':''}" data-a="${a}" data-p="${esc(String(v))}"${x||''}>${t}</button>`;
+  const titles=[['몸 정보를 알려주세요','AI 코치가 체격에 맞춰 중량과 볼륨을 제안해요.'],['어디서 운동하나요?','가능한 기구로 할 수 있는 운동만 골라 드려요.'],['목표와 강도를 골라주세요','추천 세트와 AI 답변을 목표에 맞춰요.'],['조심할 부분이 있나요?','아픈 부위와 싫어하는 운동은 피해서 추천해요.']];
+  let body='';
+  if(st===0)body=`<div class="row" style="gap:8px"><div class="sp"><label for="pfh">키 (cm)</label><input id="pfh" inputmode="decimal" placeholder="예: 175" value="${esc(PF.height)}"></div><div class="sp"><label for="pfw">몸무게 (kg)</label><input id="pfw" inputmode="decimal" placeholder="예: 72" value="${esc(PF.weight)}"></div></div>
+<label for="pfa">나이 <span class="mu">(선택)</span></label><input id="pfa" inputmode="numeric" placeholder="예: 30" value="${esc(PF.age)}">
+<label>성별 <span class="mu">(선택)</span></label><div class="chips">${['남성','여성','밝히지 않음'].map(x=>ch(PF.sex===x,'pfsex',x,x)).join('')}</div>`;
+  else if(st===1)body=`<label>운동 장소</label><div class="chips">${PLACES.map(([x,i])=>ch(PF.place===x,'pfplace',x,i+' '+x)).join('')}</div>
+<label>사용 가능한 기구 <span class="mu">(여러 개 선택)</span></label><div class="chips">${EQ_ALL.map(x=>ch(PF.equip.includes(x),'pfeq',x,x)).join('')}</div>
+<label>운동 경력</label><div class="chips">${EXPS.map(x=>ch(PF.exp===x,'pfexp',x,x)).join('')}</div>`;
+  else if(st===2)body=`<label>운동 목표</label><div class="card" style="padding:4px 14px;margin:0">${GOALS.map(([g,d])=>`<button class="lrow ${PF.goal===g?'on':''}" data-a="pfgoal" data-p="${g}"><span class="ck">${ic('check')}</span><span class="sp"><b style="font-size:15px">${g}</b><div class="mu">${d}</div></span></button>`).join('')}</div>
+<label>운동 강도</label><div class="card" style="padding:4px 14px;margin:0">${INTENS.map(([g,d])=>`<button class="lrow ${PF.intensity===g?'on':''}" data-a="pfint" data-p="${g}"><span class="ck">${ic('check')}</span><span class="sp"><b style="font-size:15px">${g}</b><div class="mu">${d}</div></span></button>`).join('')}</div>
+<label>주 운동 횟수</label><div class="chips" style="justify-content:space-between">${[1,2,3,4,5,6,7].map(n=>ch(PF.perWeek===n,'pfwk',n,n,' style="flex:1;text-align:center;padding:10px 0"')).join('')}</div>
+<label>한 번에 운동하는 시간</label><div class="chips">${MINS.map(n=>ch(PF.mins===n,'pfmin',n,n+'분')).join('')}</div>`;
+  else body=`<label>통증·부상이 있는 부위 <span class="mu">(여러 개 선택)</span></label><div class="chips">${PAINS.map(x=>ch(PF.pain.includes(x),'pfpain',x,x)).join('')}${ch(!PF.pain.length,'pfpain','','없음')}</div>
+<label for="pfd">싫어하는 운동 <span class="mu">(쉼표로 구분)</span></label><input id="pfd" placeholder="예: 풀업, 바벨 로우" value="${esc(PF.dislike)}">
+<div class="mu" style="font-size:12px;margin-top:10px">통증이 심하거나 오래가면 운동을 멈추고 전문가와 상담하세요.</div>`;
+  return `<div class="hdr">${st>0?`<button class="ib" data-a="pfprev" aria-label="이전">${ic('back')}</button>`:p.re?`<button class="ib" data-a="back" aria-label="닫기">${ic('back')}</button>`:'<span style="width:8px"></span>'}<div class="hdr-t">${st+1} / 4</div><button class="lnk" data-a="pfexit">${p.re?'닫기':'나중에 할게요'}</button></div>
+<div class="dots">${[0,1,2,3].map(i=>`<i class="${i<=st?'d':''}"></i>`).join('')}</div>
+<h1 class="h1" style="margin-top:14px">${titles[st][0]}</h1><div class="mu">${titles[st][1]}</div>
+${body}
+<button class="btn" data-a="pfnext" style="margin-top:22px">${st===3?'완료':'다음'}</button><button class="btn ghost" data-a="pfskip">이 단계 건너뛰기</button>
+<div class="mu" style="text-align:center;font-size:12px">모두 MY에서 언제든 바꿀 수 있어요.</div>`;
+}
+function pfCommit(st){
+  if(st===0){const h=num(PF.height),w=num(PF.weight),a=num(PF.age);
+    if(PF.height&&!(h>=100&&h<=250)){toast('키를 확인해주세요 (cm)');return false}
+    if(PF.weight&&!(w>=25&&w<=300)){toast('몸무게를 확인해주세요 (kg)');return false}
+    if(PF.age&&!(a>=10&&a<=100)){toast('나이를 확인해주세요');return false}
+    ST.height=PF.height?String(r2(h)):'';ST.weight=PF.weight?String(r2(w)):'';ST.age=PF.age?String(Math.round(a)):'';ST.sex=PF.sex;
+    if(PF.weight&&!(WT[today()]&&WT[today()].kg!=null)){WT[today()]={kg:Math.round(w*10)/10,u:Date.now()};sv(K_WT,WT)}}
+  else if(st===1){ST.place=PF.place;ST.equip=PF.equip.slice();ST.todayEquip=null;ST.exp=PF.exp}
+  else if(st===2){ST.goal=PF.goal;ST.intensity=PF.intensity;ST.perWeek=PF.perWeek;ST.mins=PF.mins}
+  else{ST.pain=PF.pain.slice();ST.dislike=PF.dislike}
+  saveST();return true;
+}
+function pfFinish(msg){ST.prof=1;saveST();PF=null;const re=cur().p.re;if(re)back();else{stack=[{v:'home',p:{}}];render();toTop()}if(msg)toast(msg)}
+const profLine=()=>{const a=[];
+  if(ST.height)a.push('키 '+ST.height+'cm');if(ST.weight)a.push('몸무게 '+ST.weight+'kg');if(ST.age)a.push(ST.age+'세');if(ST.sex&&ST.sex!=='밝히지 않음')a.push(ST.sex);
+  if(ST.exp)a.push('운동 경력 '+ST.exp);a.push('목표 '+ST.goal);if(ST.intensity)a.push('선호 강도 '+ST.intensity);
+  a.push('장소 '+ST.place+(eqNow().length?' (기구: '+eqNow().join(', ')+')':' (기구 없음)'));a.push('주 '+ST.perWeek+'회, 1회 '+ST.mins+'분');
+  if((ST.pain||[]).length)a.push('통증·부상 부위 '+ST.pain.join(', '));if(ST.dislike)a.push('싫어하는 운동 '+ST.dislike);
+  return '\n사용자 정보: '+a.join(' · ');};
 const toTop=()=>window.scrollTo(0,0);
 function go(v,p){stack.push({v,p:p||{}});render();toTop()}
 function back(){if(stack.length>1)stack.pop();render();toTop()}
@@ -682,7 +737,7 @@ async function coachAsk(ex,q,live,out,btn,note){
   const a=logs.filter(l=>l.ex===ex&&!(live&&SS&&l.date===SS.date)).sort(cmpD),ds=[...new Set(a.map(l=>l.date))].sort(),lg=ds.length?exOn(ex,ds[ds.length-1]):null,fb=lg?suggest(lg).t:'';
   const hist=a.slice(0,6).map(l=>l.date+': '+l.sets.map(x=>wtxt(x)+'×'+num(x.r)+(x.rir!==''&&x.rir!=null?'(RIR '+x.rir+')':'')).join(', ')+(gaps(l.sets).length?' [세트 간 평균 '+fmtSec(gaps(l.sets).reduce((p,q)=>p+q,0)/gaps(l.sets).length)+', 계획 휴식 '+fmtSec(restFor(ex))+']':'')+(l.note?' (리뷰: '+l.note+')':'')).join('\n');
   await wgLoad();
-  const prompt='너는 웨이트 트레이닝 코치야. 아래는 사용자의 운동 앱이 규칙 기반으로 만든 제안과 최근 기록이야. 사용자의 질문에 한국어로 짧고 구체적으로 답해줘. 세트 표기는 중량×횟수(RIR)이고 RIR은 한계까지 남은 횟수야. 통증이나 두통 같은 증상이 언급되면 무리하지 말고 필요하면 진료를 권해줘.\n\n운동: '+ex+'\n자동 제안: '+(fb||'-')+'\n최근 기록(최신순):\n'+(hist||'없음')+live+wgRef(ex,2)+'\n\n질문: '+q;
+  const prompt='너는 웨이트 트레이닝 코치야. 아래는 사용자의 운동 앱이 규칙 기반으로 만든 제안과 최근 기록이야. 사용자의 질문에 한국어로 짧고 구체적으로 답해줘. 세트 표기는 중량×횟수(RIR)이고 RIR은 한계까지 남은 횟수야. 통증이나 두통 같은 증상이 언급되면 무리하지 말고 필요하면 진료를 권해줘. 사용자 정보(목표, 선호 강도, 경력, 기구, 통증 부위)가 있으면 거기에 맞춰 답해줘.'+profLine()+'\n\n운동: '+ex+'\n자동 제안: '+(fb||'-')+'\n최근 기록(최신순):\n'+(hist||'없음')+live+wgRef(ex,2)+'\n\n질문: '+q;
   if(btn)btn.disabled=true;out.textContent='답변을 만드는 중…';if(note)note.hidden=true;
   try{out.textContent=await askGemini(prompt,t=>{out.textContent=t})||'답변이 비어 있어요. 다시 시도해주세요.';if(note)note.hidden=false}
   catch(e){const c=e&&e.code;out.textContent=c==='ai-off'?'AI 코치 기능이 아직 준비되지 않았어요. (관리자: Firebase 콘솔에서 AI Logic을 켜주세요)':c==='load'?'AI 코치를 불러오지 못했어요. 인터넷 연결을 확인해주세요.':c===400&&/API key/i.test(e.detail||'')||c===401||c===403?'개인 API 키가 올바르지 않아요. MY → AI 코치 설정에서 확인하거나 지워주세요.':c===429?'요청이 많아요(무료 한도 초과일 수 있어요). 잠시 후 다시 시도해주세요.':c===503?'서버가 혼잡해요. 잠시 후 다시 시도해주세요.':'답변을 가져오지 못했어요. 다시 시도해주세요.'+(e&&e.detail?'\n('+e.detail+')':'')}
@@ -789,15 +844,16 @@ ${syncCard()}
 <div class="card"><div class="row" style="margin-bottom:10px"><b class="sp">화면 테마</b><span class="mu">${themeGet()==='system'?'휴대폰·PC 설정에 맞춰요':'이 기기에만 적용돼요'}</span></div>
 <div class="seg" style="margin:0">${[['light','☀️ 라이트'],['dark','🌙 다크'],['system','🔄 자동']].map(t=>`<button class="${themeGet()===t[0]?'on':''}" data-a="theme" data-p="${t[0]}">${t[1]}</button>`).join('')}</div></div>
 ${sec('내 운동 설정')}<div class="card" style="padding:4px 14px">
-${L('운동 목표',ST.goal,'sedit','goal')}${L('운동 가능 시간',ST.mins+'분','sedit','mins')}${L('주 운동 횟수','주 '+ST.perWeek+'회','sedit','week')}${L('기본 휴식 시간',fmtSec(ST.restSec),'sedit','rest')}${L('싫어하는 운동',ST.dislike||'없음','sedit','dislike')}</div>
-<div class="card" style="padding:4px 14px">${L('운동 환경','','toenv')}${L('알림 설정','','go','alarm')}${L('운동 강도(RIR) 안내','','go','rir')}${L('백업 / 불러오기','','bak')}${L('AI 코치 설정',keyGet()?'개인 키 사용':'기본','keyedit')}${L('이용약관 및 개인정보 처리방침','','go','terms')}${L('시작 화면 다시 보기','','welpv')}</div>
+${L('운동 목표',ST.goal,'sedit','goal')}${L('운동 가능 시간',ST.mins+'분','sedit','mins')}${L('주 운동 횟수','주 '+ST.perWeek+'회','sedit','week')}${L('기본 휴식 시간',fmtSec(ST.restSec),'sedit','rest')}${L('운동 강도',ST.intensity||'미설정','sedit','inten')}${L('운동 경력',ST.exp||'미설정','sedit','exp')}${L('통증·부상 부위',(ST.pain||[]).join(', ')||'없음','sedit','painp')}${L('싫어하는 운동',ST.dislike||'없음','sedit','dislike')}${L('기본 정보 다시 설정','','profre')}</div>
+<div class="card" style="padding:4px 14px">${L('운동 환경',ST.place,'toenv')}${L('알림 설정','','go','alarm')}${L('운동 강도(RIR) 안내','','go','rir')}${L('백업 / 불러오기','','bak')}${L('AI 코치 설정',keyGet()?'개인 키 사용':'기본','keyedit')}${L('이용약관 및 개인정보 처리방침','','go','terms')}${L('시작 화면 다시 보기','','welpv')}</div>
 <div class="mu" style="text-align:center">${AUTH?'기록이 구글 계정에 저장되고 있어요.':'구글로 로그인하면 기록이 계정에 저장돼요.'}<br>운동 기록 앱 v${APP_VERSION}<br>동작 그림: Everkinetic (CC BY-SA 4.0) · 근육 그림: react-body-highlighter (MIT)</div>`;
 }
 let ENV=null;
 function vEnv(){
   if(!ENV)ENV={place:ST.place,list:eqNow().slice(),today:false};
   return hdr('운동 환경')+
-`${sec('사용 가능한 기구')}<div class="card" style="padding:4px 14px">${EQ_ALL.map(k=>`<button class="lrow ${ENV.list.includes(k)?'on':''}" data-a="eqt" data-p="${k}"><span class="ck">${ic('check')}</span><span class="sp">${k}</span></button>`).join('')}</div>
+`${sec('운동 장소')}<div class="chips" style="margin-bottom:8px">${PLACES.map(([x,i])=>`<button class="chip ${ENV.place===x?'on':''}" data-a="eplace" data-p="${x}">${i} ${x}</button>`).join('')}</div>
+${sec('사용 가능한 기구')}<div class="card" style="padding:4px 14px">${EQ_ALL.map(k=>`<button class="lrow ${ENV.list.includes(k)?'on':''}" data-a="eqt" data-p="${k}"><span class="ck">${ic('check')}</span><span class="sp">${k}</span></button>`).join('')}</div>
 <div class="card"><div class="row"><div class="sp"><b>오늘만 변경하기</b><div class="mu">현재 설정은 유지하고, 오늘만 바꿔요.</div></div><button class="sw ${ENV.today?'on':''}" data-a="etoday" role="switch" aria-checked="${ENV.today}" aria-label="오늘만 변경하기"></button></div></div>
 <button class="btn" data-a="envsave">저장하기</button>`;
 }
@@ -850,9 +906,9 @@ ${sec('기록')}${all.length?all.slice().reverse().slice(0,60).map(x=>`<div clas
 }
 
 /* ===== 이용약관 및 개인정보 처리방침 ===== */
-const TERMS_DATE='2026년 11월 30일';
+const TERMS_DATE='2026년 12월 2일';
 const K_CONSENT='ai-consent-v1';
-const aiConsent=()=>{try{return localStorage.getItem(K_CONSENT)==='1'}catch(e){return false}};
+const aiConsent=()=>{try{return localStorage.getItem(K_CONSENT)==='2'}catch(e){return false}};
 function vTerms(){
   return hdr('이용약관 및 개인정보 처리방침')+`<div class="card terms">
 <div class="mu">시행일: ${TERMS_DATE}</div>
@@ -863,10 +919,10 @@ function vTerms(){
 <li><b>운동 기록</b>: 운동 이름, 날짜, 중량·횟수·RIR, 세트 완료 시각, 메모</li>
 <li><b>운동 후 리뷰</b>: 난이도, 가장 힘들었던 운동, 통증 여부, 메모, 운동 시간</li>
 <li><b>몸무게 기록</b>: 날짜별 몸무게</li>
-<li><b>설정</b>: 이름, 키, 몸무게, 운동 목표, 휴식 시간, 사용 가능한 기구, 알림 설정, 직접 추가한 운동</li>
+<li><b>설정</b>: 이름, 키, 몸무게, 나이·성별(선택), 운동 경력, 운동 목표·강도, 운동 장소와 사용 가능한 기구, 주당 횟수·운동 시간, 통증·부상 부위, 싫어하는 운동, 휴식 시간, 알림 설정, 직접 추가한 운동</li>
 <li><b>구글 로그인 시</b>: 구글 계정의 이메일 주소와 계정 식별자(UID)</li>
 </ul>
-<p>통증·컨디션 메모는 건강과 관련된 정보일 수 있어요. 꼭 필요한 내용만 적어주세요.</p>
+<p>통증·부상 부위와 통증·컨디션 메모는 건강과 관련된 정보일 수 있어요. 꼭 필요한 내용만 적어주세요. 나이·성별·통증 부위는 입력하지 않아도 앱을 쓸 수 있어요.</p>
 <h3>3. 저장 위치와 보관</h3>
 <ul>
 <li><b>이 기기</b>: 모든 정보는 기본적으로 기기(앱/브라우저) 안에 저장돼요.</li>
@@ -879,8 +935,9 @@ function vTerms(){
 <li>입력한 질문</li>
 <li>선택한 운동의 최근 기록(최대 6회): 중량·횟수·RIR, 세트 사이 시간, <b>메모(통증 등 포함)</b></li>
 <li>앱이 만든 자동 제안</li>
+<li><b>프로필 정보</b>(입력한 것만): 키·몸무게·나이·성별, 운동 경력, 목표·강도, 운동 장소·기구, 주당 횟수·운동 시간, <b>통증·부상 부위</b>, 싫어하는 운동</li>
 </ul>
-<p>이름·이메일·키·몸무게는 보내지 않아요. 전달된 내용은 Google의 약관과 개인정보처리방침에 따라 처리되며, 무료 요금제에서는 <b>Google이 서비스 개선을 위해 사용할 수 있어요.</b> 민감한 내용은 질문이나 메모에 적지 마세요. AI 답변은 부정확할 수 있어요.</p>
+<p>이름·이메일은 보내지 않아요. 전달된 내용은 Google의 약관과 개인정보처리방침에 따라 처리되며, 무료 요금제에서는 <b>Google이 서비스 개선을 위해 사용할 수 있어요.</b> 민감한 내용은 질문이나 메모에 적지 마세요. AI 답변은 부정확할 수 있어요.</p>
 <h3>5. AI로 운동 채우기 시 전달되는 정보</h3>
 <p>운동 추가 화면에서 'AI로 채우기'를 누르면 입력한 <b>운동 이름과 설명</b>이 AI 서비스(위 4번과 같음)로 전달되고, 정식 운동 추가를 위해 <b>운동 이름·설명·AI 제안·앱 버전</b>이 앱 관리자에게 이메일로 전달돼요(메일 발송: Formspree, Inc., 미국). 이름·이메일 등 계정 정보는 보내지 않아요.</p>
 <h3>6. 정보를 받는 곳 (처리 위탁 · 국외 이전)</h3>
@@ -908,8 +965,8 @@ ${aiConsent()?`<button class="btn sub" data-a="consentoff">AI 코치 정보 전�
 }
 const consentHtml=(next)=>`<div class="h2">AI 코치를 쓰기 전에 확인해주세요</div>
 <p class="mu" style="margin-top:6px">답변을 만들기 위해 아래 내용이 <b>Google의 AI 서비스</b>로 전달돼요.</p>
-<div class="card" style="background:var(--sf2)"><div class="li">입력한 질문</div><div class="li">선택한 운동의 최근 기록(중량·횟수·RIR·세트 사이 시간)</div><div class="li">기록에 적은 <b>메모(통증 등)</b></div></div>
-<p class="mu">이름·이메일·키·몸무게는 보내지 않아요. 전달된 내용은 Google이 서비스 개선에 사용할 수 있어요. AI 답변은 참고용이며 의료적 조언이 아니에요.</p>
+<div class="card" style="background:var(--sf2)"><div class="li">입력한 질문</div><div class="li">선택한 운동의 최근 기록(중량·횟수·RIR·세트 사이 시간)</div><div class="li">기록에 적은 <b>메모(통증 등)</b></div><div class="li">입력한 프로필: 키·몸무게·나이·성별, 경력·목표·강도·기구, <b>통증·부상 부위</b></div></div>
+<p class="mu">이름·이메일은 보내지 않아요. 전달된 내용은 Google이 서비스 개선에 사용할 수 있어요. AI 답변은 참고용이며 의료적 조언이 아니에요.</p>
 <button class="lnk" data-a="termsgo">이용약관 및 개인정보 처리방침 보기</button>
 <button class="btn" data-a="${next?next():'consenton'}">동의하고 계속하기</button><button class="btn ghost" data-a="shx">취소</button>`;
 
@@ -928,7 +985,8 @@ function manualHtml(){
 }
 function profileHtml(){
   const f=(id,l,v,t)=>`<label for="${id}">${l}</label><input id="${id}" ${t||''} value="${esc(v)}">`;
-  return `<div class="h2">프로필 편집</div>${f('pn','이름',ST.name)}${f('ph','키 (cm)',ST.height,'inputmode="decimal"')}${f('pw','몸무게 (kg)',ST.weight,'inputmode="decimal"')}
+  return `<div class="h2">프로필 편집</div>${f('pn','이름',ST.name)}${f('ph','키 (cm)',ST.height,'inputmode="decimal"')}${f('pw','몸무게 (kg)',ST.weight,'inputmode="decimal"')}${f('pa','나이 (선택)',ST.age,'inputmode="numeric"')}
+<label for="psx">성별 (선택)</label><select id="psx">${['','남성','여성','밝히지 않음'].map(x=>`<option value="${x}"${ST.sex===x?' selected':''}>${x||'선택 안 함'}</option>`).join('')}</select>
 <button class="btn" data-a="psave">저장</button><button class="btn ghost" data-a="shx">닫기</button>`;
 }
 /* 내 운동 설정: 항목마다 맞는 방식으로 바로 바꿔요 */
@@ -946,6 +1004,10 @@ function seHtml(){
 <div class="row mu" style="justify-content:space-between;font-size:12px"><span>${c.min}${c.u}</span><span>${c.max}${c.u}</span></div>
 <button class="btn" data-a="sesave">저장</button><button class="btn ghost" data-a="shx">닫기</button>`;
   }
+  const lst=(t,arr,curv)=>`<div class="h2">${t}</div><div class="card" style="padding:4px 14px;margin-top:12px">${arr.map(([g,d])=>`<button class="lrow ${curv===g?'on':''}" data-a="seset" data-p="${g}"><span class="ck">${ic('check')}</span><span class="sp"><b style="font-size:15px">${g}</b>${d?`<div class="mu">${d}</div>`:''}</span></button>`).join('')}</div><button class="btn ghost" data-a="shx">닫기</button>`;
+  if(k==='inten')return lst('운동 강도',INTENS,ST.intensity);
+  if(k==='exp')return lst('운동 경력',EXPS.map(x=>[x,'']),ST.exp);
+  if(k==='painp')return `<div class="h2">통증·부상 부위</div><div class="mu" style="margin-top:4px">AI 코치가 이 부위에 무리가 덜 가는 쪽으로 답해요.</div><div class="chips" style="margin-top:12px">${PAINS.map(x=>`<button class="chip ${SE.v.includes(x)?'on':''}" data-a="sepain" data-p="${x}">${x}</button>`).join('')}</div><button class="btn" data-a="sesave">저장</button><button class="btn ghost" data-a="shx">닫기</button>`;
   if(k==='dislike')return `<div class="h2">싫어하는 운동</div><div class="mu" style="margin-top:4px">대체 운동을 추천할 때 빼고 골라요. 쉼표로 구분해요.</div><input id="sed" style="margin-top:12px" value="${esc(ST.dislike)}" placeholder="예: 풀업, 바벨 로우"><button class="btn" data-a="sesave">저장</button><button class="btn ghost" data-a="shx">닫기</button>`;
   return '';
 }
@@ -1356,10 +1418,12 @@ async function saveFile(blob,name){
 }
 
 /* ===== 렌더 ===== */
-const V={welcome:vWelcome,weight:vWeight,terms:vTerms,home:vHome,ex:vEx,log:vLog,rv:vRv,my:vMy,detail:vDetail,sess:vSess,sub:vSub,review:vReview,env:vEnv,alarm:vAlarm,rir:vRir};
+const V={prof:vProf,welcome:vWelcome,weight:vWeight,terms:vTerms,home:vHome,ex:vEx,log:vLog,rv:vRv,my:vMy,detail:vDetail,sess:vSess,sub:vSub,review:vReview,env:vEnv,alarm:vAlarm,rir:vRir};
 $('#tb nav').innerHTML=[['home','홈'],['ex','운동'],['log','기록'],['rv','리뷰'],['my','MY']].map(t=>`<button data-a="tab" data-p="${t[0]}">${ic(t[0])}${t[1]}</button>`).join('');
 function render(){
   if(!onboarded()&&!AUTH&&cur().v!=='terms'&&cur().v!=='welcome')stack=[{v:'welcome',p:{}}];
+  else if(!ST.prof&&!(SS&&!SS.fin)&&!['terms','welcome','prof'].includes(cur().v))stack=[{v:'prof',p:{}}];
+  else if(cur().v==='prof'&&ST.prof&&!cur().p.re)stack=[{v:'home',p:{}}];
   const cv=cur().v;
   if((cv==='sess'||cv==='sub')&&(!SS||SS.fin))stack=[{v:SS&&SS.fin?'review':'home',p:{}}];
   else if(cv==='review'&&(!SS||!SS.fin))stack=[{v:'home',p:{}}];
@@ -1453,7 +1517,7 @@ sqgo:async()=>{
   const e=SS.ex[SS.idx];
   await coachAsk(e.n,SQ,sqLive(e),$('#sqa'),$('#sqgo'),$('#sqan'));
 },
-sqok:()=>{try{localStorage.setItem(K_CONSENT,'1')}catch(e){}openSheet(sqHtml());ACT.sqgo()},
+sqok:()=>{try{localStorage.setItem(K_CONSENT,'2')}catch(e){}openSheet(sqHtml());ACT.sqgo()},
 lgm:p=>{LG={mode:p,off:0};render()},
 lgo:p=>{LG.off=Math.min(0,LG.off+ +p);render()},
 rm:(p,b)=>{
@@ -1475,18 +1539,34 @@ mssave:()=>{
 pedit:()=>openSheet(profileHtml()),
 psave:()=>{
   const v=id=>$('#'+id).value.trim();
-  ST.name=v('pn');ST.height=v('ph');ST.weight=v('pw');
+  ST.name=v('pn');ST.height=v('ph');ST.weight=v('pw');ST.age=v('pa');ST.sex=$('#psx').value;
   saveST();closeSheet();render();toast('저장했어요');
 },
-sedit:p=>{SE={k:p,v:p==='rest'?ST.restSec:ST.mins};openSheet(seHtml())},
-seset:p=>{if(SE.k==='goal')ST.goal=p;else if(SE.k==='week')ST.perWeek=+p;saveST();closeSheet();render();toast('저장했어요')},
+sedit:p=>{SE={k:p,v:p==='rest'?ST.restSec:p==='painp'?(ST.pain||[]).slice():ST.mins};openSheet(seHtml())},
+sepain:p=>{const i=SE.v.indexOf(p);if(i<0)SE.v.push(p);else SE.v.splice(i,1);openSheet(seHtml())},
+seset:p=>{if(SE.k==='goal')ST.goal=p;else if(SE.k==='week')ST.perWeek=+p;else if(SE.k==='inten')ST.intensity=p;else if(SE.k==='exp')ST.exp=p;saveST();closeSheet();render();toast('저장했어요')},
 sesave:()=>{
   if(SE.k==='dislike')ST.dislike=$('#sed').value.trim();
+  else if(SE.k==='painp')ST.pain=SE.v.slice();
   else{const lo=SE.k==='rest'?30:20,hi=SE.k==='rest'?300:180,st=SE.k==='rest'?30:10;let v=Math.round(num(SE.v)/st)*st;v=Math.min(hi,Math.max(lo,v));if(SE.k==='rest')ST.restSec=v;else ST.mins=v}
   saveST();closeSheet();render();toast('저장했어요');
 },
 bak:()=>openSheet(backupHtml()),
 welpv:()=>go('welcome',{pv:1}),
+profre:()=>{pfInit();go('prof',{re:1})},
+pfsex:p=>{pfGrab();PF.sex=PF.sex===p?'':p;render()},
+pfplace:p=>{PF.place=p;PF.equip=(PLACE_EQ[p]||EQ_ALL).slice();render()},
+pfeq:p=>{const i=PF.equip.indexOf(p);if(i<0)PF.equip.push(p);else PF.equip.splice(i,1);render()},
+pfexp:p=>{PF.exp=PF.exp===p?'':p;render()},
+pfgoal:p=>{PF.goal=p;render()},
+pfint:p=>{PF.intensity=PF.intensity===p?'':p;render()},
+pfwk:p=>{PF.perWeek=+p;render()},
+pfmin:p=>{PF.mins=+p;render()},
+pfpain:p=>{pfGrab();if(!p)PF.pain=[];else{const i=PF.pain.indexOf(p);if(i<0)PF.pain.push(p);else PF.pain.splice(i,1)}render()},
+pfnext:()=>{pfGrab();const c=cur(),st=c.p.st||0;if(!pfCommit(st))return;if(st>=3){pfFinish(c.p.re?'저장했어요':'준비 끝! 맞춤으로 추천해 드릴게요');return}c.p.st=st+1;render();toTop()},
+pfskip:()=>{pfGrab();const c=cur(),st=c.p.st||0;if(st>=3){pfFinish(c.p.re?'':'좋아요. MY에서 언제든 채울 수 있어요');return}c.p.st=st+1;render();toTop()},
+pfprev:()=>{pfGrab();const c=cur();c.p.st=Math.max(0,(c.p.st||0)-1);render();toTop()},
+pfexit:()=>{pfFinish(cur().p.re?'':'MY → 기본 정보 다시 설정에서 언제든 채울 수 있어요')},
 keyedit:()=>openSheet(keyHtml()),
 gsignin:()=>signIn(),
 welgoogle:()=>{if(AUTH&&cur().p.pv){back();toast('이미 구글로 로그인되어 있어요');return}signIn()},
@@ -1495,7 +1575,7 @@ welterms:()=>{if(cur().p.pv){go('terms');return}stack=[{v:'welcome',p:{}},{v:'te
 wtsave:()=>{const v=num($('#wtin').value);if(!(v>20&&v<400)){toast('몸무게를 확인해주세요');return}WT[today()]={kg:Math.round(v*10)/10,u:Date.now()};sv(K_WT,WT);ST.weight=String(Math.round(v*10)/10);saveST();render();toast('저장했어요')},
 wtdel:(p,b)=>{if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='삭제?';return}WT[p]={kg:null,u:Date.now()};sv(K_WT,WT);const l=wtList();if(l.length){ST.weight=String(l[l.length-1].kg);saveST()}render()},
 wtr:p=>{WTR=p;render()},
-consenton:()=>{try{localStorage.setItem(K_CONSENT,'1')}catch(e){}closeSheet();ACT.ask()},
+consenton:()=>{try{localStorage.setItem(K_CONSENT,'2')}catch(e){}closeSheet();ACT.ask()},
 consentoff:()=>{try{localStorage.removeItem(K_CONSENT)}catch(e){}render();toast('동의를 철회했어요. 다음 질문 때 다시 물어볼게요')},
 termsgo:()=>{closeSheet();go('terms')},
 gwipe:async(p,b)=>{
@@ -1516,7 +1596,7 @@ cem:p=>{const a=CE.mus[0],b=CE.mus[1];if(a.includes(p)){a.splice(a.indexOf(p),1)
 ceq:p=>{const l=CE.eq?CE.eq.split('+'):[];const i=l.indexOf(p);if(i<0)l.push(p);else l.splice(i,1);CE.eq=l.join('+');openSheet(ceHtml())},
 ced:p=>{const d=+p,i=CE.days.indexOf(d);if(i<0)CE.days.push(d);else CE.days.splice(i,1);openSheet(ceHtml())},
 cesave:()=>ceSave(),
-ceai:()=>ceAi(),ceaigo:()=>{try{localStorage.setItem(K_CONSENT,'1')}catch(e){}openSheet(ceHtml());ceAi()},
+ceai:()=>ceAi(),ceaigo:()=>{try{localStorage.setItem(K_CONSENT,'2')}catch(e){}openSheet(ceHtml());ceAi()},
 cdel:(p,b)=>{if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='한 번 더 누르면 삭제';return}ST.custom=(ST.custom||[]).filter(c=>c.n!==p);saveST();buildCat();back();toast('운동을 삭제했어요. 지난 기록은 남아 있어요')},gsync:()=>syncNow(true),gsignout:()=>signOut(),
 keysave:()=>{const v=$('#apikey').value.trim();keySet(v);closeSheet();render();toast(v?'API 키를 저장했어요':'API 키를 지웠어요')},
 shx:()=>closeSheet(),
