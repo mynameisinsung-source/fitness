@@ -141,6 +141,9 @@ img.th{padding:3px}
 .stat b{display:block;font-size:20px;font-variant-numeric:tabular-nums;line-height:1.3}
 .dl{font-size:12px;font-variant-numeric:tabular-nums}
 .dl.up{color:var(--ac)}.dl.dn{color:var(--wn)}
+.gbar{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:14px}.gbar>span:first-child{width:38px;flex:none}.gbar .bt{flex:1;height:8px;border-radius:4px;background:var(--sf2);overflow:hidden}.gbar .bt i{display:block;height:100%;background:var(--ac);border-radius:4px}.gbar b{width:44px;text-align:right;font-variant-numeric:tabular-nums;flex:none}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:13px}.cal .h{color:var(--mu);font-size:12px;padding-bottom:2px}.cal .d{padding:7px 0;border-radius:9px;font-variant-numeric:tabular-nums;color:var(--mu)}.cal .d.on{background:var(--ac);color:var(--act);font-weight:700}.cal .d.t{box-shadow:inset 0 0 0 1.5px var(--ac)}
+.streak{display:flex;gap:8px;margin-bottom:12px}.streak>div{flex:1;background:var(--sf);border:1px solid var(--bd);border-radius:14px;padding:10px 12px}.streak b{font-size:18px;font-variant-numeric:tabular-nums}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--sf);border:1px solid var(--bd);border-radius:12px;padding:3px;margin-bottom:12px}
 .seg button{padding:9px;border:0;background:none;border-radius:9px;color:var(--mu)}
 .seg .on{background:var(--ac);color:var(--act);font-weight:700}
@@ -273,7 +276,7 @@ const ld=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?
 const sv=(k,v)=>{try{if(typeof syncStamp==='function')syncStamp(k,v);localStorage.setItem(k,JSON.stringify(v));if(typeof syncSoon==='function')syncSoon(k);return true}catch(e){toast('저장에 실패했어요. 백업으로 파일을 보관해두세요');return false}};
 let tT=0;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('show'),2000)}
-const APP_VERSION='2.9.9';
+const APP_VERSION='2.10.0';
 const K_KEY='gemini-api-key';
 const K_THEME='workout-theme';
 const ps=p=>document.documentElement.dataset.theme==='light'?p.replace('pose/','pose-light/'):p;
@@ -291,7 +294,7 @@ const fmtT=ms=>{const s=Math.max(0,Math.floor(ms/1000)),h=Math.floor(s/3600);ret
 
 const K_LOG='workout-log-v1',K_ST='workout-settings-v1',K_RV='workout-reviews-v1',K_SS='workout-session-v1';
 const EQ_ALL=['덤벨','바벨','스미스 머신','케이블','벤치','풀업 바','밴드','머신'];
-const AL0={plan:true,planTime:'07:00',rest:true};
+const AL0={plan:true,planTime:'07:00',rest:true,awake:true};
 let logs=ld(K_LOG,[]);if(!Array.isArray(logs))logs=[];
 try{if(logs.length&&!localStorage.getItem('workout-onboarded'))localStorage.setItem('workout-onboarded','1')}catch(e){}
 let ST=Object.assign({name:'인성',height:'',weight:'',goal:'근육 증가',mins:60,perWeek:4,place:'헬스장',equip:EQ_ALL.slice(),todayEquip:null,dislike:'',restSec:90,targets:{},extra:null,age:'',sex:'',exp:'',intensity:'',pain:[],prof:0},ld(K_ST,{}));
@@ -377,7 +380,10 @@ function analyze(date){
     if(c&&e.sets.length<c.sets)warn.push(`${e.ex}: 계획(${c.sets}세트)보다 ${e.sets.length}세트만 기록했어요.`);
     if(p){
       const pm=maxW(p.sets),pv=vol(p.sets);
-      if(mw>pm)good.push(`${e.ex}: 최고 중량을 ${r2(pm)}kg에서 ${r2(mw)}kg으로 올렸어요.`);
+      const pb=prBefore(e.ex,date),be=best1rm(e.sets);
+      if(pb&&mw>pb.w)good.push(`🎉 ${e.ex}: 개인 최고 중량 경신 (${r2(pb.w)}kg → ${r2(mw)}kg)`);
+      else if(pb&&pb.e&&be>pb.e+0.05)good.push(`🎉 ${e.ex}: 예상 1RM 개인 최고 경신 (${r1(pb.e)}kg → ${r1(be)}kg)`);
+      else if(mw>pm)good.push(`${e.ex}: 최고 중량을 ${r2(pm)}kg에서 ${r2(mw)}kg으로 올렸어요.`);
       else if(v>pv)good.push(`${e.ex}: 총 볼륨이 지난번보다 ${r2(v-pv)} 늘었어요.`);
       else if(pv>0&&v<pv*0.9)warn.push(`${e.ex}: 총 볼륨이 지난번보다 ${r2(pv-v)} 줄었어요. 컨디션과 휴식을 확인해보세요.`);
     }
@@ -405,6 +411,51 @@ function analyze(date){
   return{exs,good:good.slice(0,6),warn:warn.slice(0,8),sug,rv};
 }
 function mondayOf(d){const m=new Date(d);m.setDate(m.getDate()-((m.getDay()+6)%7));return m}
+
+/* ===== 예상 1RM · 개인 최고기록 · 부위별 세트 · 연속 기록 ===== */
+/* 예상 1RM: Epley 공식 (중량 × (1 + 횟수/30)). 12회를 넘으면 오차가 커서 계산하지 않아요 */
+const e1rm=s=>{const w=num(s.w),r=num(s.r);if(!w||!r||r>12)return 0;return r===1?w:w*(1+r/30)};
+const best1rm=ss=>Math.max(0,...ss.map(e1rm));
+const r1=v=>String(Math.round(v*10)/10);
+/* 이 운동의 지금까지 최고 기록 (date 이전 날짜의 기록만) */
+function prBefore(n,date){
+  const ls=logs.filter(l=>l.ex===n&&l.date<date);
+  if(!ls.length)return null;
+  const ss=ls.flatMap(l=>l.sets);
+  return{w:maxW(ss),e:best1rm(ss)};
+}
+/* 세트 하나가 개인 최고기록인지: 예전 기록이 있을 때만 알려줘요 (첫 기록은 PR로 치지 않아요) */
+function prCheck(n,date,set,todaySets){
+  const pb=prBefore(n,date);if(!pb)return null;
+  const prevT=todaySets||[],w=num(set.w),e=e1rm(set);
+  const bw=Math.max(pb.w,maxW(prevT)),be=Math.max(pb.e,best1rm(prevT));
+  if(w>0&&w>bw)return{k:'w',t:`최고 중량 ${r2(bw)}kg → ${r2(w)}kg`};
+  if(e>0&&be>0&&e>be+0.05)return{k:'e',t:`예상 1RM ${r1(be)}kg → ${r1(e)}kg`};
+  return null;
+}
+/* 부위별 세트 수 (주동근 기준). 맨몸 등 중량 0도 세트로 세요 */
+function setsByGroup(ls){
+  const o={};ls.forEach(l=>{const g=(CAT[l.ex]&&CAT[l.ex].g)||grp(l.ex)||'기타';o[g]=(o[g]||0)+l.sets.length});
+  return Object.entries(o).sort((a,b)=>b[1]-a[1]);
+}
+/* 연속 기록: 운동한 주가 몇 주 이어졌는지, 주 목표(ST.perWeek)를 채운 주가 몇 주 이어졌는지 */
+function streaks(){
+  const days=new Set(logs.map(l=>l.date)),wk={};
+  days.forEach(d=>{const k=dstr(mondayOf(pd(d)));wk[k]=(wk[k]||0)+1});
+  const goal=Math.max(1,+ST.perWeek||1);
+  const run=ok=>{let m=mondayOf(pd(today())),n=0;
+    if(!ok(wk[dstr(m)]||0))m.setDate(m.getDate()-7); // 이번 주는 아직 진행 중이라 못 채웠어도 끊긴 걸로 보지 않아요
+    while(ok(wk[dstr(m)]||0)){n++;m.setDate(m.getDate()-7)}
+    return n};
+  return{weeks:run(c=>c>0),goal:run(c=>c>=goal),goalN:goal,thisWeek:wk[dstr(mondayOf(pd(today())))]||0};
+}
+function calHtml(a){
+  const f=pd(a),y=f.getFullYear(),mo=f.getMonth(),n=new Date(y,mo+1,0).getDate(),lead=(f.getDay()+6)%7;
+  const days=new Set(logs.map(l=>l.date)),t=today();
+  let h=['월','화','수','목','금','토','일'].map(x=>`<div class="h">${x}</div>`).join('')+'<div></div>'.repeat(lead);
+  for(let i=1;i<=n;i++){const d=dstr(new Date(y,mo,i));h+=`<div class="d ${days.has(d)?'on':''} ${d===t?'t':''}">${i}</div>`}
+  return `<div class="card"><div class="cal">${h}</div></div>`;
+}
 
 /* ===== 아이콘·그림 ===== */
 const ICO={
@@ -664,7 +715,7 @@ function vSess(){
 <div class="mu">운동 ${SS.idx+1} / ${n}</div>
 ${warn?`<button class="ban" style="width:100%;text-align:left;background:var(--wns);border-color:rgba(255,107,107,.38)" data-a="go" data-p="sub"><span class="sp" style="font-size:14px"><b>지금 가진 기구로는 하기 어려운 운동이에요.</b><br><span class="mu">대체 운동을 확인해보세요</span></span>${ic('chev')}</button>`:''}
 <div class="row" style="margin:8px 0">${EXIMG[EXMAP[e.n]]?`<button class="zoom" style="width:auto" data-a="lb" data-p="${esc(e.n)}" aria-label="동작 크게 보기">${thumb(e.n)}</button>`:thumb(e.n)}<div class="sp"><div class="h1" style="margin:0">${esc(e.n)}</div><div class="mu">${esc(c.desc||'')}</div></div></div>
-<div class="card"><div class="mu">${pv?`지난 기록 ${md(pv.date)} · ${esc(pv.sets.map(s=>wtxt(s)+'×'+num(s.r)).join(', '))}`:'지난 기록이 없어요'}</div>
+<div class="card"><div class="mu">${pv?`지난 기록 ${md(pv.date)} · ${esc(pv.sets.map(s=>wtxt(s)+'×'+num(s.r)).join(', '))}`:'지난 기록이 없어요'}</div>${(()=>{const pb=prBefore(e.n,SS.date);return pb&&(pb.w||pb.e)?`<div class="mu">최고 ${r2(pb.w)}kg${pb.e?` · 예상 1RM ${r1(pb.e)}kg`:''}</div>`:''})()}
 ${e.sets.length?`<table class="st"><tr><th>세트</th><th>중량</th><th>횟수</th><th>RIR</th><th>간격</th></tr>${e.sets.map((s,i)=>{const p=e.sets[i-1],g=s.t&&p&&p.t?(s.t-p.t)/1000:0;return `<tr><td>${i+1}</td><td>${esc(wtxt(s))}</td><td>${num(s.r)}</td><td>${s.rir===''||s.rir==null?'-':esc(s.rir)}</td><td class="mu">${g>5&&g<900?fmtSec(g):'-'}</td></tr>`}).join('')}</table><button class="lnk" data-a="undo" style="margin-top:6px">마지막 세트 지우기</button>`:`<div class="mu" style="margin-top:8px">목표 ${e.plan}세트 · 아직 완료한 세트가 없어요</div>`}</div>
 <div class="card"><div class="h2">이번 세트 (${e.sets.length+1}세트${e.sets.length>=e.plan?' · 추가':''})</div>
 <div class="stp"><span class="mu">중량</span><div class="sv"><button data-a="wst" data-p="-1" aria-label="중량 줄이기">−</button><input data-i="sw" inputmode="decimal" value="${esc(cu.w)}" aria-label="중량 kg"><button data-a="wst" data-p="1" aria-label="중량 늘리기">+</button></div></div>
@@ -824,11 +875,14 @@ function vLog(){
   return `<div class="row" style="margin-bottom:10px"><div class="h1 sp" style="margin:0">기록</div><button class="btn sm" data-a="madd">+ 직접 기록</button></div>
 <div class="seg">${[['week','주간'],['month','월간'],['all','전체']].map(m=>`<button class="${LG.mode===m[0]?'on':''}" data-a="lgm" data-p="${m[0]}">${m[1]}</button>`).join('')}</div>
 <div class="nav2"><button class="ib" data-a="lgo" data-p="-1" aria-label="이전" ${LG.mode==='all'?'hidden':''}>${ic('back')}</button><b>${esc(r.label)}</b><button class="ib" data-a="lgo" data-p="1" aria-label="다음" ${LG.mode==='all'||LG.off>=0?'hidden':''}>${ic('chev')}</button></div>
+${(()=>{const k=streaks();return `<div class="streak"><div><div class="mu">연속 운동</div><b>🔥 ${k.weeks}주</b></div><div><div class="mu">주 ${k.goalN}회 목표 달성</div><b>${k.goal}주 연속</b><div class="mu" style="font-size:12px">이번 주 ${k.thisWeek}/${k.goalN}회</div></div></div>`})()}
+${LG.mode==='month'?calHtml(r.a):''}
 <div class="stats"><div class="stat"><div class="mu">운동 횟수</div><b>${s.n}회</b>${pr?dlt(s.n,pr.n):''}</div><div class="stat"><div class="mu">총 볼륨</div><b>${s.v.toLocaleString()}kg</b>${pr?dlt(s.v,pr.v):''}</div><div class="stat"><div class="mu">운동 시간</div><b>${hrs}</b></div></div>
+${(()=>{const gs=setsByGroup(s.ls);if(!gs.length)return '';const mx=gs[0][1];return sec('부위별 세트 수')+`<div class="card">${gs.map(([g,n])=>`<div class="gbar"><span>${esc(g)}</span><span class="bt"><i style="width:${Math.round(n/mx*100)}%"></i></span><b>${n}세트</b></div>`).join('')}${LG.mode==='week'?'<div class="mu" style="margin-top:6px;font-size:12px">근육을 키우려면 부위마다 주 10~20세트 정도가 흔히 권장돼요.</div>':''}</div>`})()}
 ${sec('주요 운동 성장')}
 ${grow.length?grow.map(n=>{const ds=Object.keys(by[n]).sort(),vs=ds.map(d=>by[n][d]);return `<div class="item"><div class="sp"><b>${esc(n)}</b><div class="mu">${r2(vs[0])}kg → ${r2(vs[vs.length-1])}kg · ${ds.length}회</div></div>${spark(vs)}</div>`}).join(''):'<div class="card mu">이 기간의 기록이 없어요.</div>'}
 ${sec('개인 기록')}
-${prs.length?prs.map(n=>{const b=bestSet(logs.filter(l=>l.ex===n).flatMap(l=>l.sets));return `<div class="item">${thumb(n,'s')}<div class="sp"><b>${esc(n)}</b></div><b style="font-variant-numeric:tabular-nums">${esc(wtxt(b))} × ${num(b.r)}</b></div>`}).join(''):'<div class="card mu">기록이 쌓이면 개인 기록이 나와요.</div>'}
+${prs.length?prs.map(n=>{const ss=logs.filter(l=>l.ex===n).flatMap(l=>l.sets),b=bestSet(ss),e=best1rm(ss);return `<div class="item">${thumb(n,'s')}<div class="sp"><b>${esc(n)}</b>${e?`<div class="mu">예상 1RM ${r1(e)}kg</div>`:''}</div><b style="font-variant-numeric:tabular-nums">${esc(wtxt(b))} × ${num(b.r)}</b></div>`}).join(''):'<div class="card mu">기록이 쌓이면 개인 기록이 나와요.</div>'}
 ${sec('내역')}
 ${s.ds.length?s.ds.map(d=>`<div class="card"><div class="row" style="margin-bottom:4px"><b class="sp">${md(d)}</b><button class="lnk" data-a="rvd2" data-p="${d}">분석 보기</button></div>${dayEx(d).map(e=>`<div class="row" style="padding:6px 0;border-top:1px solid var(--bd)"><div class="sp"><b style="font-size:14px">${esc(e.ex)}</b><div class="mu">${esc(e.sets.map(x=>wtxt(x)+'×'+num(x.r)+(x.rir!==''&&x.rir!=null?'('+x.rir+')':'')).join(' · '))}</div></div><button class="x" data-a="rm" data-p="${esc(logs.filter(l=>l.ex===e.ex&&l.date===d).map(l=>l.id).join(','))}" aria-label="기록 삭제">✕</button></div>`).join('')}</div>`).join(''):'<div class="card mu">이 기간의 내역이 없어요.</div>'}`;
 }
@@ -865,6 +919,7 @@ ${row('plan','⏰','운동 예정 알림',`매일 정한 시간에 그날 루틴
 ${ST.al.plan?`<div class="arow sub"><span class="aic"></span><span class="sp mu">알림 시간</span><input type="time" id="altime" data-c="altime" value="${esc(ST.al.planTime)}" class="tm"></div>`:''}
 ${row('rest','⏱️','휴식 종료 알림','휴식 시간이 끝나면 진동과 알림으로 알려줘요. 다른 앱을 보거나 화면이 꺼져 있어도 와요.')}
 ${NATIVE&&ST.al.rest&&EXACT!==null?`<div class="arow sub"><span class="aic"></span><div class="sp"><span class="mu">${EXACT?'정확한 시각에 알려요 (알람 및 리마인더 허용됨)':'화면이 꺼져 있으면 알림이 1~2분 늦을 수 있어요. 설정에서 \'알람 및 리마인더\'를 허용하면 정확한 시각에 와요.'}</span></div>${EXACT?'':'<button class="btn sub" style="width:auto;padding:8px 12px;font-size:13px" data-a="exactgo">허용하기</button>'}</div>`:''}
+${row('awake','💡','운동 중 화면 켜두기','운동을 시작하면 끝날 때까지 화면이 저절로 꺼지지 않아요. 전원 버튼으로는 끌 수 있어요.')}
 </div>
 <div class="mu" style="padding:0 4px">${NATIVE?'처음 한 번 알림 권한을 허용해주세요. 운동을 이미 시작한 날에는 홈 화면 안내가 사라져요.':'PC(웹)에서는 브라우저 탭이 열려 있을 때만 알림이 와요. 휴대폰 앱에서는 앱이 꺼져 있어도 알림이 와요.'}</div>`;
 }
@@ -907,7 +962,7 @@ ${sec('기록')}${all.length?all.slice().reverse().slice(0,60).map(x=>`<div clas
 }
 
 /* ===== 이용약관 및 개인정보 처리방침 ===== */
-const TERMS_DATE='2026년 12월 2일';
+const TERMS_DATE='2026년 12월 3일';
 const K_CONSENT='ai-consent-v1';
 const aiConsent=()=>{try{return localStorage.getItem(K_CONSENT)==='2'}catch(e){return false}};
 function vTerms(){
@@ -922,6 +977,7 @@ function vTerms(){
 <li><b>몸무게 기록</b>: 날짜별 몸무게</li>
 <li><b>설정</b>: 이름, 키, 몸무게, 나이·성별(선택), 운동 경력, 운동 목표·강도, 운동 장소와 사용 가능한 기구, 주당 횟수·운동 시간, 통증·부상 부위, 싫어하는 운동, 휴식 시간, 알림 설정, 직접 추가한 운동</li>
 <li><b>구글 로그인 시</b>: 구글 계정의 이메일 주소와 계정 식별자(UID)</li>
+<li><b>오류 정보(안드로이드 앱)</b>: 앱이 멈추거나 오류가 났을 때의 오류 내용, 기기 모델, 안드로이드·앱 버전, 앱 설치 식별자. 운동 기록·이름·이메일은 담지 않아요.</li>
 </ul>
 <p>통증·부상 부위와 통증·컨디션 메모는 건강과 관련된 정보일 수 있어요. 꼭 필요한 내용만 적어주세요. 나이·성별·통증 부위는 입력하지 않아도 앱을 쓸 수 있어요.</p>
 <h3>3. 저장 위치와 보관</h3>
@@ -943,7 +999,7 @@ function vTerms(){
 <p>운동 추가 화면에서 'AI로 채우기'를 누르면 입력한 <b>운동 이름과 설명</b>이 AI 서비스(위 4번과 같음)로 전달되고, 정식 운동 추가를 위해 <b>운동 이름·설명·AI 제안·앱 버전</b>이 앱 관리자에게 이메일로 전달돼요(메일 발송: Formspree, Inc., 미국). 이름·이메일 등 계정 정보는 보내지 않아요.</p>
 <h3>6. 정보를 받는 곳 (처리 위탁 · 국외 이전)</h3>
 <ul>
-<li><b>Google LLC</b> (미국) — 구글 로그인, 기록 동기화 저장(Firebase), AI 코치 답변 생성(Gemini). 로그인하거나 AI 코치를 사용할 때 인터넷을 통해 전송되고, 위 목적이 끝나거나 삭제할 때까지 보관돼요.</li>
+<li><b>Google LLC</b> (미국) — 구글 로그인, 기록 동기화 저장(Firebase), AI 코치 답변 생성(Gemini), 오류 보고(Firebase Crashlytics, 안드로이드 앱에서 오류를 고치기 위해 사용, 90일 보관). 로그인하거나 AI 코치를 사용할 때 인터넷을 통해 전송되고, 위 목적이 끝나거나 삭제할 때까지 보관돼요.</li>
 </ul>
 <ul><li><b>Formspree, Inc.</b> (미국) — 'AI로 채우기' 요청을 관리자 이메일로 전달. 메일 전송 목적이 끝나면 Formspree의 보관 정책에 따라 처리돼요.</li></ul>
 <p>위 외에는 다른 곳에 정보를 팔거나 제공하지 않아요.</p>
@@ -1233,10 +1289,45 @@ function restNotifCancel(){
 }
 document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState==='hidden')restNotifSchedule();else{restNotifCancel();if(EXACT===false&&cur().v==='alarm')exactCheck().then(v=>{if(v&&cur().v==='alarm')render()})}
+  if(document.visibilityState==='hidden')restNotifSchedule();else restNotifCancel();
+  wakeSync();
 });
+/* 운동 중 화면 켜두기: 앱은 네이티브 KeepAwake 플러그인, PC(웹)는 Screen Wake Lock API.
+   화면을 다른 앱으로 넘겼다 돌아오면 브라우저가 잠금을 풀어서 다시 요청해요 */
+let WAKE_ON=false,wakeL=null;
+function wakeSync(){
+  const want=!!(ST.al.awake&&SS&&!SS.fin&&document.visibilityState==='visible');
+  if(want===WAKE_ON)return;WAKE_ON=want;
+  const K=NATIVE&&window.Capacitor.Plugins.KeepAwake;
+  try{
+    if(K){(want?K.keepAwake():K.allowSleep()).catch(()=>{});return}
+    if(want){if(navigator.wakeLock)navigator.wakeLock.request('screen').then(l=>{wakeL=l;if(!WAKE_ON)l.release().catch(()=>{})}).catch(()=>{WAKE_ON=false})}
+    else if(wakeL){wakeL.release().catch(()=>{});wakeL=null}
+  }catch(e){}
+}
+
+/* ===== 오류 보고 (안드로이드 앱: Firebase Crashlytics) =====
+   앱이 통째로 멈추는 네이티브 오류는 Crashlytics가 알아서 모으고, 화면(자바스크립트) 오류는 여기서 '치명적이지 않은 오류'로 보내요.
+   같은 오류는 한 번만, 한 번 켤 때 최대 10개까지. 계정 경로(users/…)와 이메일은 지우고 보내요. PC(웹)에서는 보내지 않아요 */
+const CRASH=()=>NATIVE&&window.Capacitor.Plugins.FirebaseCrashlytics;
+const errSeen=new Set();
+function reportErr(kind,e){
+  try{
+    const C=CRASH();if(!C||errSeen.size>=10)return;
+    let msg=String(e&&(e.stack||e.message)||e||'unknown');
+    msg=msg.replace(/users\/[A-Za-z0-9]+/g,'users/<uid>').replace(/[\w.+-]+@[\w-]+\.[\w.]+/g,'<email>').slice(0,1500);
+    const key=kind+':'+msg.slice(0,200);if(errSeen.has(key))return;errSeen.add(key);
+    C.recordException({message:'['+kind+'] '+msg}).catch(()=>{});
+  }catch(_){}
+}
+window.addEventListener('error',ev=>reportErr('js',ev.error||ev.message+' @'+(ev.filename||'').split('/').pop()+':'+ev.lineno));
+window.addEventListener('unhandledrejection',ev=>reportErr('promise',ev.reason));
+if(CRASH())CRASH().setCustomKey({key:'app_version',value:APP_VERSION,type:'string'}).catch(()=>{});
 
 /* ===== 구글 로그인 · 기기 간 동기화 (안드로이드 앱: Firebase) =====
-   users/{uid} 문서 하나에 logs·reviews·settings·del(지운 기록)을 저장해요.
+   v2(월별 저장): users/{uid} 문서에는 settings·del(지운 기록)·weights와 months(월별 문서의 저장 시각)만,
+   기록·리뷰는 users/{uid}/months/{YYYY-MM} 문서에 달마다 나눠 저장해요 (문서 하나 1MB 한도를 피하려고).
+   예전 방식(v1, 한 문서에 전부)으로 저장된 기록도 읽어서 합쳐요. 월별 문서를 쓸 수 없으면(보안 규칙 등) 예전 방식으로 저장해요.
    기록마다 u(수정 시각)를 붙여 두고, 합칠 때 더 최근 것을 남겨요. */
 const K_DEL='workout-deleted-v1',K_SYNC='workout-sync-v1';
 const K_WT='workout-weights-v1';
@@ -1266,7 +1357,8 @@ const FB=()=>{
           if(!r||!r.user||r.user.uid!==uid)throw new Error('처음 로그인한 계정과 다른 계정을 골랐어요');
           await P.FirebaseAuthentication.deleteUser();
         }
-      }
+      },
+      list:async ref=>{const g=await P.FirebaseFirestore.getCollection({reference:ref});return((g&&g.snapshots)||[]).filter(x=>x&&x.data).map(x=>({id:x.id,data:x.data}))}
     };
   }
   return window.FBWEB||null;
@@ -1317,22 +1409,86 @@ function applyLocal(m){
   RSNAP=Object.fromEntries(Object.entries(RV).map(([d,r])=>[d,JSON.stringify(Object.assign({},r,{u:0}))]));
   try{localStorage.setItem(K_LOG,JSON.stringify(logs));localStorage.setItem(K_RV,JSON.stringify(RV));localStorage.setItem(K_ST,JSON.stringify(ST));localStorage.setItem(K_DEL,JSON.stringify(DEL))}catch(e){}
 }
+/* 키 순서와 상관없이 같은 내용이면 같은 문자열 → 짧은 해시. 바뀐 달만 다시 저장하려고 써요 */
+const stableStr=x=>Array.isArray(x)?'['+x.map(stableStr).join(',')+']':x&&typeof x==='object'?'{'+Object.keys(x).sort().filter(k=>x[k]!==undefined).map(k=>JSON.stringify(k)+':'+stableStr(x[k])).join(',')+'}':JSON.stringify(x===undefined?null:x);
+const hashStr=str=>{let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0;i<str.length;i++){const c=str.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677)}h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return(h2>>>0).toString(36)+(h1>>>0).toString(36)};
+const monthHash=c=>hashStr(stableStr({logs:(c.logs||[]).slice().sort((a,b)=>a.id-b.id),reviews:c.reviews||{}}));
+const ymOf=d=>/^\d{4}-\d{2}/.test(d||'')?d.slice(0,7):'0000-00';
+const isPerm=e=>/PERMISSION_DENIED|permission/i.test(String(e&&(e.code||'')+' '+(e.message||e)));
+const DEL_KEEP=400*86400000; // 지운 기록 표시는 400일 지나면 정리해요 (그보다 오래 동기화 안 한 기기는 드물어요)
+function splitMonths(m){
+  const o={};const g=ym=>o[ym]||(o[ym]={logs:[],reviews:{}});
+  m.logs.forEach(l=>g(ymOf(l.date)).logs.push(l));
+  Object.entries(m.reviews).forEach(([d,x])=>{g(ymOf(d)).reviews[d]=x});
+  return o;
+}
+/* 클라우드 기록 전부 지우기: 월별 문서를 먼저 지우고 메인 문서를 지워요 (메인 문서만 지우면 아래 문서는 남아요) */
+async function wipeCloud(P,uid){
+  const ref='users/'+uid;
+  if(P.list){let ms=[];try{ms=await P.list(ref+'/months')}catch(e){if(!isPerm(e))throw e}for(const x of ms)await P.del(ref+'/months/'+x.id)}
+  await P.del(ref);
+}
 async function syncNow(manual){
   const P=FB();if(!P||!AUTH)return;
   if(SYNCING){SYNC_AGAIN=true;return}
   SYNCING=true;clearTimeout(syncT);
   try{
-    const ref='users/'+AUTH.uid;
-    const r=await P.get(ref),m=mergeData(r);
+    const ref='users/'+AUTH.uid,mref=ref+'/months';
+    if(SYNC.uid!==AUTH.uid){SYNC.uid=AUTH.uid;SYNC.mts={};SYNC.mh={}}
+    SYNC.mts=SYNC.mts||{};SYNC.mh=SYNC.mh||{};
+    const r=await P.get(ref);
+    /* 1) 클라우드 기록 모으기: 예전 방식 문서의 logs·reviews + 월별 문서 */
+    const rl=[...((r&&Array.isArray(r.logs))?r.logs:[])],rr=Object.assign({},(r&&r.reviews)||{});
+    const rts={}; // 클라우드에 있는 월별 문서의 저장 시각
+    let canSplit=!!P.list;
+    const take=(ym,d)=>{if(!d)return;(d.logs||[]).forEach(l=>rl.push(l));Object.assign(rr,d.reviews||{});rts[ym]=d.ts||1;SYNC.mh[ym]=monthHash(d)};
+    if(canSplit){
+      if(r&&r.v===2&&r.months){
+        // 월별 저장 시각이 마지막으로 본 것과 다른 달만 받아와요. 같은 달은 이 기기 기록이 이미 클라우드와 같아요
+        for(const [ym,ts] of Object.entries(r.months)){
+          if(SYNC.mts[ym]===ts){rts[ym]=ts;continue}
+          take(ym,await P.get(mref+'/'+ym)); // 읽기 실패는 그대로 오류로 넘겨서 아무것도 쓰지 않아요 (문서가 없으면 아래에서 다시 써요)
+        }
+      }else{
+        // 예전 방식이거나 다른 기기의 예전 버전 앱이 덮어쓴 경우: 월별 문서를 전부 받아와요
+        try{(await P.list(mref)).forEach(x=>take(x.id,x.data))}
+        catch(e){if(!isPerm(e))throw e;canSplit=false} // 보안 규칙이 아직 월별 문서를 막고 있으면 월별 문서도 없어요
+      }
+    }
+    const m=mergeData(r?{logs:rl,reviews:rr,settings:r.settings,del:r.del,weights:r.weights}:null);
     // 예전에 로그인한 적 있는 계정(클라우드에 저장된 기록이 있음)은 첫 실행 질문을 건너뛰어요
-    if(r&&(r.settings||(r.logs&&r.logs.length))&&!m.settings.prof)m.settings=Object.assign({},m.settings,{prof:1,u:Date.now()});
+    if(r&&(r.settings||rl.length)&&!m.settings.prof)m.settings=Object.assign({},m.settings,{prof:1,u:Date.now()});
+    const cut=Date.now()-DEL_KEEP;Object.keys(m.del).forEach(id=>{if(m.del[id]<cut)delete m.del[id]});
     applyLocal(m);
-    await P.set(ref,clean({logs:m.logs,reviews:m.reviews,settings:m.settings,del:m.del,weights:m.weights,ts:Date.now(),v:1}));
+    /* 2) 저장: 바뀐 달 문서를 먼저 다 쓰고, 성공하면 메인 문서를 v2로 바꿔요 */
+    let split=canSplit;
+    const mo=splitMonths(m),months={};
+    if(split){
+      try{
+        const yms=[...new Set([...Object.keys(mo),...Object.keys(rts)])].sort();
+        for(const ym of yms){
+          const c=mo[ym]||{logs:[],reviews:{}},h=monthHash(c);
+          if(rts[ym]&&SYNC.mh[ym]===h){months[ym]=rts[ym];continue}
+          const ts=Date.now();
+          await P.set(mref+'/'+ym,clean({logs:c.logs,reviews:c.reviews,ts}));
+          months[ym]=ts;SYNC.mh[ym]=h;
+        }
+      }catch(e){if(!isPerm(e))throw e;split=false}
+    }
+    if(split){
+      await P.set(ref,clean({settings:m.settings,del:m.del,weights:m.weights,months,ts:Date.now(),v:2}));
+      SYNC.mts=months;SYNC.mode='split';
+    }else{
+      // 월별 문서를 쓸 수 없을 때(보안 규칙 업데이트 전 등): 예전처럼 문서 하나에 전부 저장해요
+      await P.set(ref,clean({logs:m.logs,reviews:m.reviews,settings:m.settings,del:m.del,weights:m.weights,ts:Date.now(),v:1}));
+      SYNC.mts={};SYNC.mode='single';
+    }
     SYNC.at=Date.now();SYNC.err='';
     if(manual)toast('동기화했어요');
   }catch(e){
     const msg=String(e&&e.message||e);
     SYNC.err=/PERMISSION_DENIED|permission/i.test(msg)?'권한 오류: Firestore 보안 규칙을 확인해주세요':/NOT_FOUND|does not exist|database/i.test(msg)?'Firestore 데이터베이스가 아직 없어요':/UNAVAILABLE|offline|network/i.test(msg)?'오프라인이라 나중에 다시 시도해요':msg.slice(0,120);
+    if(!/UNAVAILABLE|offline|network/i.test(msg))reportErr('sync',e);
     if(manual)toast('동기화하지 못했어요');
   }
   try{localStorage.setItem(K_SYNC,JSON.stringify(SYNC))}catch(e){}
@@ -1423,6 +1579,7 @@ function render(){
   $('#app').innerHTML=V[c.v](c.p||{});
   $('#tb').hidden=!isTab;
   document.querySelectorAll('#tb button').forEach(b=>b.classList.toggle('on',b.dataset.p===c.v));
+  wakeSync();
 }
 
 /* ===== 동작 ===== */
@@ -1443,9 +1600,11 @@ rir:p=>{const cu=curOf(SS.ex[SS.idx]);cu.rir=cu.rir===p?'':p;saveSS();render()},
 done:()=>{
   const e=SS.ex[SS.idx],cu=curOf(e);
   if(!num(cu.r)){toast('횟수를 입력해주세요');return}
-  e.sets.push({w:String(num(cu.w)),r:String(num(cu.r)),rir:cu.rir,t:Date.now()});
+  const ns={w:String(num(cu.w)),r:String(num(cu.r)),rir:cu.rir,t:Date.now()},pr=prCheck(e.n,SS.date,ns,e.sets);
+  e.sets.push(ns);
   e.cur={w:r2(num(cu.w)),r:String(num(cu.r)),rir:''};
   saveEx(SS.idx);startRest();saveSS();render();
+  if(pr){toast('🎉 새 기록! '+pr.t);try{navigator.vibrate&&navigator.vibrate(80)}catch(_){}}
 },
 undo:()=>{const e=SS.ex[SS.idx];if(!e.sets.length)return;e.sets.pop();saveEx(SS.idx);saveSS();render()},
 rest:()=>{
@@ -1573,7 +1732,7 @@ termsgo:()=>{closeSheet();go('terms')},
 gwipe:async(p,b)=>{
   if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='한 번 더 누르면 클라우드 기록 삭제';return}
   const P=FB();if(!P||!AUTH||!P.del)return;
-  try{await P.del('users/'+AUTH.uid);await P.signOut().catch(()=>{});AUTH=null;SYNC={at:0,email:'',err:''};try{localStorage.setItem(K_SYNC,JSON.stringify(SYNC))}catch(e){}
+  try{await wipeCloud(P,AUTH.uid);await P.signOut().catch(()=>{});AUTH=null;SYNC={at:0,email:'',err:''};try{localStorage.setItem(K_SYNC,JSON.stringify(SYNC))}catch(e){}
     render();toast('클라우드 기록을 지우고 로그아웃했어요. 이 기기의 기록은 남아 있어요')}
   catch(e){toast('삭제하지 못했어요: '+String(e&&e.message||e).slice(0,60))}
 },
@@ -1583,7 +1742,7 @@ gdelacct:()=>{if(!AUTH)return;openSheet(`<div class="h2">계정을 삭제할까�
 gdelgo:async(p,b)=>{
   const P=FB();if(!P||!AUTH||!P.deleteAccount){toast('계정 삭제 기능을 불러오지 못했어요. 인터넷 연결을 확인해주세요');return}
   b.disabled=true;b.textContent='삭제하는 중…';
-  try{await P.deleteAccount(AUTH.uid);await P.signOut().catch(()=>{});AUTH=null;SYNC={at:0,email:'',err:''};try{localStorage.setItem(K_SYNC,JSON.stringify(SYNC))}catch(e){}
+  try{await wipeCloud(P,AUTH.uid);await P.deleteAccount(AUTH.uid);await P.signOut().catch(()=>{});AUTH=null;SYNC={at:0,email:'',err:''};try{localStorage.setItem(K_SYNC,JSON.stringify(SYNC))}catch(e){}
     closeSheet();render();toast('계정과 클라우드 기록을 삭제했어요. 이용해주셔서 고마워요')}
   catch(e){b.disabled=false;b.textContent='계정과 클라우드 기록 삭제';const m=String(e&&(e.code||e.message)||e);
     toast(/cancel|popup-closed/i.test(m)?'삭제를 취소했어요':'삭제하지 못했어요: '+m.slice(0,60))}
