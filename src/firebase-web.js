@@ -67,6 +67,11 @@ window.FBWEB = {
   async deleteAccount(uid) {
     const x = auth.currentUser;
     if (!x || x.uid !== uid) throw new Error('로그인 상태가 아니에요');
+    // 월별 기록 문서(users/{uid}/months/*)를 먼저 지워요. 메인 문서만 지우면 아래 문서는 남아요
+    let ms = [];
+    try { ms = (await getDocs(collection(db, 'users', uid, 'months'))).docs; }
+    catch (e) { if (!/permission/i.test(String(e && (e.code || e.message)))) throw e; }
+    for (const d of ms) await deleteDoc(d.ref);
     await deleteDoc(ref('users/' + uid));
     try { await deleteUser(x); }
     catch (e) {
