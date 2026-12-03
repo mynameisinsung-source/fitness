@@ -38,7 +38,8 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- 휴식 타이머 알림을 정확한 시각에 보내기 위해 필요해요 -->
-    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <!-- USE_EXACT_ALARM은 Google Play에서 알람·캘린더 앱만 쓸 수 있어서 쓰지 않아요.
+         휴식 알림은 사용자가 '알람 및 리마인더'를 허용했을 때만 정확한 시각(SCHEDULE_EXACT_ALARM, 알림 플러그인이 넣어요)으로,
+         아니면 일반 예약 알림으로 보내요. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 </manifest>
