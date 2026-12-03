@@ -273,7 +273,7 @@ const ld=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?
 const sv=(k,v)=>{try{if(typeof syncStamp==='function')syncStamp(k,v);localStorage.setItem(k,JSON.stringify(v));if(typeof syncSoon==='function')syncSoon(k);return true}catch(e){toast('저장에 실패했어요. 백업으로 파일을 보관해두세요');return false}};
 let tT=0;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('show'),2000)}
-const APP_VERSION='2.9.7';
+const APP_VERSION='2.9.8';
 const K_KEY='gemini-api-key';
 const K_THEME='workout-theme';
 const ps=p=>document.documentElement.dataset.theme==='light'?p.replace('pose/','pose-light/'):p;
@@ -284,8 +284,7 @@ function themeApply(){
   const m=document.querySelector('meta[name=theme-color]');if(m)m.content=r==='light'?'#f3f5f8':'#090d12';
 }
 try{matchMedia('(prefers-color-scheme: light)').addEventListener('change',()=>{if(themeGet()==='system')themeApply()})}catch(e){}
-const keyGet=()=>{try{return localStorage.getItem(K_KEY)||''}catch(e){return ''}};
-const keySet=v=>{try{if(v)localStorage.setItem(K_KEY,v);else localStorage.removeItem(K_KEY)}catch(e){}};
+try{localStorage.removeItem(K_KEY)}catch(e){} // 예전 '개인 API 키' 설정을 지워요 (v2.9.8에서 기능 삭제)
 const NATIVE=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
 const fmtS=s=>pad(Math.floor(s/60))+':'+pad(s%60);
 const fmtT=ms=>{const s=Math.max(0,Math.floor(ms/1000)),h=Math.floor(s/3600);return h?h+':'+pad(Math.floor(s%3600/60))+':'+pad(s%60):fmtS(s)};
@@ -740,7 +739,7 @@ async function coachAsk(ex,q,live,out,btn,note){
   const prompt='너는 웨이트 트레이닝 코치야. 아래는 사용자의 운동 앱이 규칙 기반으로 만든 제안과 최근 기록이야. 사용자의 질문에 한국어로 짧고 구체적으로 답해줘. 세트 표기는 중량×횟수(RIR)이고 RIR은 한계까지 남은 횟수야. 통증이나 두통 같은 증상이 언급되면 무리하지 말고 필요하면 진료를 권해줘. 사용자 정보(목표, 선호 강도, 경력, 기구, 통증 부위)가 있으면 거기에 맞춰 답해줘.'+profLine()+'\n\n운동: '+ex+'\n자동 제안: '+(fb||'-')+'\n최근 기록(최신순):\n'+(hist||'없음')+live+wgRef(ex,2)+'\n\n질문: '+q;
   if(btn)btn.disabled=true;out.textContent='답변을 만드는 중…';if(note)note.hidden=true;
   try{out.textContent=await askGemini(prompt,t=>{out.textContent=t})||'답변이 비어 있어요. 다시 시도해주세요.';if(note)note.hidden=false}
-  catch(e){const c=e&&e.code;out.textContent=c==='ai-off'?'AI 코치 기능이 아직 준비되지 않았어요. (관리자: Firebase 콘솔에서 AI Logic을 켜주세요)':c==='load'?'AI 코치를 불러오지 못했어요. 인터넷 연결을 확인해주세요.':c===400&&/API key/i.test(e.detail||'')||c===401||c===403?'개인 API 키가 올바르지 않아요. MY → AI 코치 설정에서 확인하거나 지워주세요.':c===429?'요청이 많아요(무료 한도 초과일 수 있어요). 잠시 후 다시 시도해주세요.':c===503?'서버가 혼잡해요. 잠시 후 다시 시도해주세요.':'답변을 가져오지 못했어요. 다시 시도해주세요.'+(e&&e.detail?'\n('+e.detail+')':'')}
+  catch(e){const c=e&&e.code;out.textContent=c==='ai-off'?'AI 코치 기능이 아직 준비되지 않았어요. (관리자: Firebase 콘솔에서 AI Logic을 켜주세요)':c==='load'?'AI 코치를 불러오지 못했어요. 인터넷 연결을 확인해주세요.':c===429?'요청이 많아요(무료 한도 초과일 수 있어요). 잠시 후 다시 시도해주세요.':c===503?'서버가 혼잡해요. 잠시 후 다시 시도해주세요.':'답변을 가져오지 못했어요. 다시 시도해주세요.'+(e&&e.detail?'\n('+e.detail+')':'')}
   if(btn)btn.disabled=false;
 }
 
@@ -845,7 +844,7 @@ ${syncCard()}
 <div class="seg" style="margin:0">${[['light','☀️ 라이트'],['dark','🌙 다크'],['system','🔄 자동']].map(t=>`<button class="${themeGet()===t[0]?'on':''}" data-a="theme" data-p="${t[0]}">${t[1]}</button>`).join('')}</div></div>
 ${sec('내 운동 설정')}<div class="card" style="padding:4px 14px">
 ${L('운동 목표',ST.goal,'sedit','goal')}${L('운동 가능 시간',ST.mins+'분','sedit','mins')}${L('주 운동 횟수','주 '+ST.perWeek+'회','sedit','week')}${L('기본 휴식 시간',fmtSec(ST.restSec),'sedit','rest')}${L('운동 강도',ST.intensity||'미설정','sedit','inten')}${L('운동 경력',ST.exp||'미설정','sedit','exp')}${L('통증·부상 부위',(ST.pain||[]).join(', ')||'없음','sedit','painp')}${L('싫어하는 운동',ST.dislike||'없음','sedit','dislike')}${L('기본 정보 다시 설정','','profre')}</div>
-<div class="card" style="padding:4px 14px">${L('운동 환경',ST.place,'toenv')}${L('알림 설정','','go','alarm')}${L('운동 강도(RIR) 안내','','go','rir')}${L('백업 / 불러오기','','bak')}${L('AI 코치 설정',keyGet()?'개인 키 사용':'기본','keyedit')}${L('이용약관 및 개인정보 처리방침','','go','terms')}${L('시작 화면 다시 보기','','welpv')}</div>
+<div class="card" style="padding:4px 14px">${L('운동 환경',ST.place,'toenv')}${L('알림 설정','','go','alarm')}${L('운동 강도(RIR) 안내','','go','rir')}${L('백업 / 불러오기','','bak')}${L('이용약관 및 개인정보 처리방침','','go','terms')}${L('시작 화면 다시 보기','','welpv')}</div>
 <div class="mu" style="text-align:center">${AUTH?'기록이 구글 계정에 저장되고 있어요.':'구글로 로그인하면 기록이 계정에 저장돼요.'}<br>운동 기록 앱 v${APP_VERSION}<br>동작 그림: Everkinetic (CC BY-SA 4.0) · 근육 그림: react-body-highlighter (MIT)</div>`;
 }
 let ENV=null;
@@ -1013,11 +1012,6 @@ function seHtml(){
 }
 const backupHtml=()=>`<div class="h2">백업 / 불러오기</div><p class="mu">${AUTH?'구글 계정으로 자동 동기화되고 있어요. 따로 파일로 보관하고 싶을 때 써요.':'게스트는 기록이 이 기기에만 저장돼요. 기기를 바꾸거나 앱을 지우기 전에 백업해두세요.'} 기록·리뷰·설정·몸무게가 압축 파일 하나에 담겨요.</p>
 <button class="btn" data-a="bkdo">백업하기 (압축 파일 저장)</button><button class="btn sub" data-a="bkimp">불러오기 (백업 파일 선택)</button><button class="btn ghost" data-a="shx">닫기</button>`;
-
-const keyHtml=()=>`<div class="h2">AI 코치 설정</div><p class="mu">리뷰 탭의 'AI 코치에게 질문'은 <b>키 없이 바로</b> 쓸 수 있어요.</p>
-<div class="card" style="background:var(--sf2)"><b>개인 API 키 (선택 · 고급)</b><div class="mu" style="margin-top:4px">기본 한도가 부족할 때 내 Google AI Studio 키를 넣으면 그 키로 질문해요. 키는 이 기기에만 저장되고 Google 외에는 보내지 않아요. 비워두면 기본 방식으로 돌아가요.</div></div>
-<label for="apikey">개인 API 키 (선택)</label><input id="apikey" type="password" autocomplete="off" placeholder="비워두면 키 없이 사용" value="${esc(keyGet())}">
-<button class="btn" data-a="keysave">저장</button><button class="btn ghost" data-a="shx">닫기</button>`;
 
 /* ===== 동작 크게 보기 (시작 ↔ 끝 자세를 부드럽게 반복) ===== */
 let LB=null;
@@ -1368,43 +1362,12 @@ function syncCard(){
 }
 
 /* ===== 앱 전용: Gemini 질문 · 파일 저장 ===== */
-const GEMINI_MODELS=['gemini-flash-latest','gemini-3-flash-preview']; // 앞 모델이 없거나 혼잡하면 다음 모델로
 async function askGemini(prompt,onText){
-  if(!keyGet()){
-    const F=await fbAi();if(!F){const e=new Error('load');e.code='load';throw e}
-    try{return await F.ask(prompt,onText)}
-    catch(err){const m=String(err&&err.message||err),e=new Error(m);
-      e.code=/quota|429|RESOURCE_EXHAUSTED/i.test(m)?429:/503|\b500\b|overloaded|high demand|UNAVAILABLE|INTERNAL/i.test(m)?503:/api-not-enabled|has not been used|is disabled|AI Logic|firebasevertexai|PERMISSION_DENIED|App Check/i.test(m)?'ai-off':'ai';
-      e.detail=m.slice(0,160);throw e}
-  }
-  /* 개인 키를 넣은 경우: Gemini API를 직접 호출 */
-  let last=null;
-  for(const model of GEMINI_MODELS){
-    const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`,{
-      method:'POST',headers:{'content-type':'application/json','x-goog-api-key':keyGet()},
-      body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{maxOutputTokens:1024,temperature:0.6,thinkingConfig:{thinkingBudget:0}}})
-    });
-    if(res.status===404||res.status===429||res.status===500||res.status===503){last=res;continue} // 모델 이름이 바뀌었거나 혼잡하면 다음 후보로
-    if(!res.ok){const e=new Error('http_'+res.status);e.code=res.status;try{e.detail=(await res.json()).error.message}catch(_){}throw e}
-    const rd=res.body.getReader(),dec=new TextDecoder();let buf='',text='',block=null;
-    for(;;){
-      const {value,done}=await rd.read();if(done)break;
-      buf+=dec.decode(value,{stream:true});let i;
-      while((i=buf.indexOf('\n'))>=0){
-        const line=buf.slice(0,i).trim();buf=buf.slice(i+1);
-        if(!line.startsWith('data:'))continue;
-        let ev;try{ev=JSON.parse(line.slice(5))}catch(_){continue}
-        const c=ev.candidates&&ev.candidates[0];
-        const t=c&&c.content&&c.content.parts?c.content.parts.map(p=>p.text||'').join(''):'';
-        if(t){text+=t;onText(text)}
-        if(ev.promptFeedback&&ev.promptFeedback.blockReason)block=ev.promptFeedback.blockReason;
-        if(c&&/SAFETY|PROHIBITED/.test(c.finishReason||''))block=c.finishReason;
-      }
-    }
-    if(block&&!text)text='이 질문에는 답할 수 없어요. 질문을 바꿔서 다시 시도해주세요.';
-    return text;
-  }
-  const e=new Error('model');e.code=!last?404:last.status===429?429:last.status!==404?503:404;throw e;
+  const F=await fbAi();if(!F){const e=new Error('load');e.code='load';throw e}
+  try{return await F.ask(prompt,onText)}
+  catch(err){const m=String(err&&err.message||err),e=new Error(m);
+    e.code=/quota|429|RESOURCE_EXHAUSTED/i.test(m)?429:/503|\b500\b|overloaded|high demand|UNAVAILABLE|INTERNAL/i.test(m)?503:/api-not-enabled|has not been used|is disabled|AI Logic|firebasevertexai|PERMISSION_DENIED|App Check/i.test(m)?'ai-off':'ai';
+    e.detail=m.slice(0,160);throw e}
 }
 const blobToB64=blob=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(blob)});
 async function saveFile(blob,name){
@@ -1574,7 +1537,7 @@ pfnext:()=>{pfGrab();const c=cur(),st=c.p.st||0;if(!pfCommit(st))return;if(st>=3
 pfskip:()=>{pfGrab();const c=cur(),st=c.p.st||0;if(st>=3){pfFinish(c.p.re?'':'좋아요. MY에서 언제든 채울 수 있어요');return}c.p.st=st+1;render();toTop()},
 pfprev:()=>{pfGrab();const c=cur();c.p.st=Math.max(0,(c.p.st||0)-1);render();toTop()},
 pfexit:()=>{pfFinish(cur().p.re?'':'MY → 기본 정보 다시 설정에서 언제든 채울 수 있어요')},
-keyedit:()=>openSheet(keyHtml()),
+
 gsignin:()=>signIn(),
 welgoogle:()=>{if(AUTH&&cur().p.pv){pfInit();stack[stack.length-1]={v:'prof',p:{re:1}};render();toTop();return}signIn()},
 welguest:()=>{if(cur().p.pv){pfInit();stack[stack.length-1]={v:'prof',p:{re:1}};render();toTop();return}setOnboarded();stack=[{v:'home',p:{}}];render();toast('게스트로 시작했어요. 기록은 이 기기에 저장돼요')},
@@ -1605,7 +1568,6 @@ ced:p=>{const d=+p,i=CE.days.indexOf(d);if(i<0)CE.days.push(d);else CE.days.spli
 cesave:()=>ceSave(),
 ceai:()=>ceAi(),ceaigo:()=>{try{localStorage.setItem(K_CONSENT,'2')}catch(e){}openSheet(ceHtml());ceAi()},
 cdel:(p,b)=>{if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='한 번 더 누르면 삭제';return}ST.custom=(ST.custom||[]).filter(c=>c.n!==p);saveST();buildCat();back();toast('운동을 삭제했어요. 지난 기록은 남아 있어요')},gsync:()=>syncNow(true),gsignout:()=>signOut(),
-keysave:()=>{const v=$('#apikey').value.trim();keySet(v);closeSheet();render();toast(v?'API 키를 저장했어요':'API 키를 지웠어요')},
 shx:()=>closeSheet(),
 bkdo:async()=>{
   closeSheet();
