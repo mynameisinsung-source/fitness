@@ -273,7 +273,7 @@ const ld=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?
 const sv=(k,v)=>{try{if(typeof syncStamp==='function')syncStamp(k,v);localStorage.setItem(k,JSON.stringify(v));if(typeof syncSoon==='function')syncSoon(k);return true}catch(e){toast('저장에 실패했어요. 백업으로 파일을 보관해두세요');return false}};
 let tT=0;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('show'),2000)}
-const APP_VERSION='2.9.6';
+const APP_VERSION='2.9.7';
 const K_KEY='gemini-api-key';
 const K_THEME='workout-theme';
 const ps=p=>document.documentElement.dataset.theme==='light'?p.replace('pose/','pose-light/'):p;
@@ -503,7 +503,7 @@ const EXPS=['처음이에요','1년 미만','1~3년','3년 이상'];
 const INTENS=[['가볍게','여유 있게 · 한계까지 3회 이상 남기기'],['보통','적당히 힘들게 · 1~2회 남기기'],['강하게','한계 가까이 · 0~1회 남기기']];
 const PAINS=['목','어깨','팔꿈치','손목','허리','무릎','발목'];
 const MINS=[30,45,60,90,120];
-let PF=null;
+let PF=null,AUTHSYNC=false; // AUTHSYNC: 로그인 직후 클라우드 기록을 맞추는 동안엔 첫 실행 질문을 띄우지 않아요
 const pfInit=()=>{PF={height:ST.height||'',weight:ST.weight||'',age:ST.age||'',sex:ST.sex||'',place:ST.place||'헬스장',equip:(ST.equip||EQ_ALL).slice(),exp:ST.exp||'',goal:ST.goal||'근육 증가',intensity:ST.intensity||'',perWeek:ST.perWeek||4,mins:ST.mins||60,pain:(ST.pain||[]).slice(),dislike:ST.dislike||''}};
 const pfGrab=()=>{if(!PF)return;[['pfh','height'],['pfw','weight'],['pfa','age'],['pfd','dislike']].forEach(([id,k])=>{const e=document.getElementById(id);if(e)PF[k]=e.value.trim()})};
 function vProf(p){
@@ -1239,6 +1239,7 @@ const K_WT='workout-weights-v1';
 let WT=ld(K_WT,{}); // { 'YYYY-MM-DD': {kg, u} } — kg가 null이면 지운 기록
 let DEL=ld(K_DEL,{});
 let SYNC=Object.assign({at:0,email:'',err:''},ld(K_SYNC,{}));
+if(SYNC.email)AUTHSYNC=true; // 로그인한 적 있는 기기: 계정 확인이 끝날 때까지 첫 실행 질문을 미뤄요
 let AUTH=null,SYNCING=false,SYNC_AGAIN=false,syncT=0;
 /* 로그인·저장소 어댑터: 안드로이드 앱은 네이티브 플러그인, PC(웹)는 vendor/firebase-web.js */
 const FB=()=>{
@@ -1307,7 +1308,9 @@ async function syncNow(manual){
   SYNCING=true;clearTimeout(syncT);
   try{
     const ref='users/'+AUTH.uid;
-    const m=mergeData(await P.get(ref));
+    const r=await P.get(ref),m=mergeData(r);
+    // 예전에 로그인한 적 있는 계정(클라우드에 저장된 기록이 있음)은 첫 실행 질문을 건너뛰어요
+    if(r&&(r.settings||(r.logs&&r.logs.length))&&!m.settings.prof)m.settings=Object.assign({},m.settings,{prof:1,u:Date.now()});
     applyLocal(m);
     await P.set(ref,clean({logs:m.logs,reviews:m.reviews,settings:m.settings,del:m.del,weights:m.weights,ts:Date.now(),v:1}));
     SYNC.at=Date.now();SYNC.err='';
@@ -1319,7 +1322,7 @@ async function syncNow(manual){
   }
   try{localStorage.setItem(K_SYNC,JSON.stringify(SYNC))}catch(e){}
   SYNCING=false;
-  if(['my','home','log','rv'].includes(cur().v)&&$('#sheet').hidden&&!document.activeElement.matches('input,textarea,select'))render();
+  if(['my','home','log','rv','prof'].includes(cur().v)&&$('#sheet').hidden&&!document.activeElement.matches('input,textarea,select'))render();
   if(SYNC_AGAIN){SYNC_AGAIN=false;syncNow()}
 }
 async function signIn(){
@@ -1329,7 +1332,8 @@ async function signIn(){
   try{
     AUTH=toAuth(await P.signIn());
     if(!AUTH)return; // 웹에서 페이지 이동 방식으로 로그인 중이면 돌아온 뒤 이어서 처리해요
-    SYNC.email=AUTH.email;setOnboarded();if(cur().v==='welcome')stack=[{v:'home',p:{}}];toast('로그인했어요. 기록을 맞추는 중…');render();await syncNow(true);
+    SYNC.email=AUTH.email;setOnboarded();AUTHSYNC=true;if(cur().v==='welcome')stack=[{v:'home',p:{}}];toast('로그인했어요. 기록을 맞추는 중…');render();
+    try{await syncNow(true)}finally{AUTHSYNC=false;if(!ST.prof&&$('#sheet').hidden)render()}
   }catch(e){const c=String(e&&e.code||''),m=String(e&&e.message||e);
     if(/cancel|popup-closed/i.test(c+m))return;
     toast(/unauthorized-domain/.test(c)?'이 주소가 Firebase 승인된 도메인에 없어요':'로그인하지 못했어요: '+(c||m).slice(0,60));}
@@ -1342,6 +1346,9 @@ async function signOut(){
   render();toast('로그아웃했어요. 이 기기의 기록은 그대로 남아 있어요');
 }
 async function initAuth(){
+  try{await initAuth0()}finally{if(AUTHSYNC&&!AUTH){AUTHSYNC=false;if(!ST.prof&&$('#sheet').hidden)render()}}
+}
+async function initAuth0(){
   let pend=false;try{pend=localStorage.getItem('fb-pending')==='1';localStorage.removeItem('fb-pending')}catch(e){}
   if(!NATIVE&&!SYNC.email&&!pend)return; // 웹: 로그인한 적이 있을 때만 미리 불러와요
   await loadFbWeb();
@@ -1349,7 +1356,7 @@ async function initAuth(){
   try{
     let u=null;if(P.redirectResult)u=await P.redirectResult();
     if(!u)u=await P.current();
-    if(u){AUTH=toAuth(u);SYNC.email=AUTH.email;setOnboarded();if(cur().v==='welcome')stack=[{v:'home',p:{}}];render();syncNow()}
+    if(u){AUTH=toAuth(u);SYNC.email=AUTH.email;setOnboarded();AUTHSYNC=true;if(cur().v==='welcome')stack=[{v:'home',p:{}}];render();syncNow().finally(()=>{AUTHSYNC=false;if(!ST.prof&&$('#sheet').hidden)render()})}
   }catch(e){}
 }
 const ago=t=>{if(!t)return '아직 안 함';const m=Math.round((Date.now()-t)/60000);return m<1?'방금 전':m<60?m+'분 전':m<1440?Math.round(m/60)+'시간 전':Math.round(m/1440)+'일 전'};
@@ -1422,7 +1429,7 @@ const V={prof:vProf,welcome:vWelcome,weight:vWeight,terms:vTerms,home:vHome,ex:v
 $('#tb nav').innerHTML=[['home','홈'],['ex','운동'],['log','기록'],['rv','리뷰'],['my','MY']].map(t=>`<button data-a="tab" data-p="${t[0]}">${ic(t[0])}${t[1]}</button>`).join('');
 function render(){
   if(!onboarded()&&!AUTH&&cur().v!=='terms'&&cur().v!=='welcome')stack=[{v:'welcome',p:{}}];
-  else if(!ST.prof&&!(SS&&!SS.fin)&&!['terms','welcome','prof'].includes(cur().v))stack=[{v:'prof',p:{}}];
+  else if(!ST.prof&&!AUTHSYNC&&!(SS&&!SS.fin)&&!['terms','welcome','prof'].includes(cur().v))stack=[{v:'prof',p:{}}];
   else if(cur().v==='prof'&&ST.prof&&!cur().p.re)stack=[{v:'home',p:{}}];
   const cv=cur().v;
   if((cv==='sess'||cv==='sub')&&(!SS||SS.fin))stack=[{v:SS&&SS.fin?'review':'home',p:{}}];
