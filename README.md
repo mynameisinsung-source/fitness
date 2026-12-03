@@ -4,10 +4,13 @@ Claude 아티팩트로 쓰던 운동 기록을 웹 앱(PWA)과 안드로이드 �
 
 - 홈·운동·기록·리뷰·MY 5개 탭, 요일별 루틴과 근육 부위 그림, 동작 그림
 - 세트 진행(중량·횟수·RIR, 휴식 타이머), 대체 운동, 운동 후 리뷰와 규칙 기반 분석
-- 주간·월간 통계, 개인 기록, 직접 기록 추가
+- 주간·월간 통계, 개인 기록(예상 1RM, 새 기록 알림), 부위별 세트 수, 운동 달력·연속 기록, 직접 기록 추가
+- 운동 중 화면 켜두기
 - 설치 후 **오프라인에서도 동작** (기록은 기기 안에 저장)
 - 백업/불러오기: 아티팩트에서 만든 백업 파일(.zip/.json) 그대로 불러올 수 있음
 - AI 코치: 운동 중·리뷰에서 질문 (Gemini, Firebase AI Logic · 키 필요 없음)
+- 구글 로그인 시 기기 간 동기화 (Cloud Firestore, 기록은 달마다 나눠 저장)
+- 안드로이드 앱의 오류는 Firebase Crashlytics로 모아요
 
 ## 배포 (GitHub Pages)
 
@@ -30,9 +33,9 @@ Claude 아티팩트로 쓰던 운동 기록을 웹 앱(PWA)과 안드로이드 �
 ## 업데이트할 때
 
 1. `CHANGELOG.md` 맨 위에 `## v2.3.2 (날짜)` 칸을 만들고 바뀐 점을 적어요. 이 내용이 릴리스 설명에 들어가요.
-1. `index.html`의 `APP_VERSION`(예: `2.3.2`)과 `sw.js`의 `VERSION`(예: `v2.3.2`)을 올려요.
-2. 푸시하면 GitHub Actions가 APK를 만들어 **"운동 기록 v2.3.2"** 릴리스로 올려요. 릴리스 설명에는 PC 웹 주소도 같이 들어가요.
-3. 버전을 안 올리고 다시 푸시하면 같은 버전 릴리스의 APK만 새로 바뀌어요.
+2. `index.html`의 `APP_VERSION`(예: `2.3.2`)과 `sw.js`의 `VERSION`(예: `v2.3.2`)을 올려요.
+3. 푸시하면 GitHub Actions가 APK를 만들어 **"운동 기록 v2.3.2"** 릴리스로 올려요. 릴리스 설명에는 PC 웹 주소도 같이 들어가요.
+4. 버전을 안 올리고 다시 푸시하면 같은 버전 릴리스의 APK만 새로 바뀌어요.
 
 ## 파일 구성
 
@@ -46,6 +49,8 @@ Claude 아티팩트로 쓰던 운동 기록을 웹 앱(PWA)과 안드로이드 �
 | `ex/` | 운동 동작 그림 원본 (선 그림) |
 | `pose/` | 앱에서 쓰는 동작 그림 — `python3 scripts/build_poses.py`로 `ex/`와 `scripts/pose_spec.json`(자극 부위 위치)에서 만들어요 |
 | `data/wger-exercises.json` | AI 코치가 참고하는 운동 정보 — `python3 scripts/build_wger.py <wger fixtures 폴더>`로 만들어요 |
+| `src/firebase-web.js` | PC(웹) 로그인·Firestore와 제미나이 질문 — `npm run build:firebase`로 `vendor/firebase-web.js`를 만들어요 |
+| `firestore.rules` | Firestore 보안 규칙 (Firebase 콘솔 → Firestore → 규칙에 붙여 넣어 게시) |
 | `android/` | 안드로이드(Capacitor) 프로젝트 — GitHub Actions가 APK를 만들어 Releases에 올려요 |
 
 ## 이용약관·개인정보 처리방침

@@ -9,7 +9,9 @@
     "build:firebase": "esbuild src/firebase-web.js --bundle --minify --format=iife --target=es2019 --legal-comments=none --outfile=vendor/firebase-web.js"
   },
   "dependencies": {
+    "@capacitor-community/keep-awake": "^8.0.1",
     "@capacitor-firebase/authentication": "^8.6.0",
+    "@capacitor-firebase/crashlytics": "^8.6.0",
     "@capacitor-firebase/firestore": "^8.6.0",
     "@capacitor/android": "8.6.2",
     "@capacitor/app": "8.1.2",

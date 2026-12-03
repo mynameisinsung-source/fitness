@@ -2,7 +2,7 @@
 // `npm run build:firebase` 로 vendor/firebase-web.js 를 만들어요. 안드로이드 앱의 로그인·저장은 네이티브 플러그인을 써요.
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged, deleteUser, reauthenticateWithPopup } from 'firebase/auth';
-import { getFirestore, doc, getDoc, setDoc, deleteDoc } from 'firebase/firestore/lite';
+import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, getDocs } from 'firebase/firestore/lite';
 import { getAI, getGenerativeModel, GoogleAIBackend } from 'firebase/ai';
 
 const firebaseConfig = {
@@ -67,6 +67,11 @@ window.FBWEB = {
   async deleteAccount(uid) {
     const x = auth.currentUser;
     if (!x || x.uid !== uid) throw new Error('로그인 상태가 아니에요');
+    // 월별 기록 문서(users/{uid}/months/*)를 먼저 지워요. 메인 문서만 지우면 아래 문서는 남아요
+    let ms = [];
+    try { ms = (await getDocs(collection(db, 'users', uid, 'months'))).docs; }
+    catch (e) { if (!/permission/i.test(String(e && (e.code || e.message)))) throw e; }
+    for (const d of ms) await deleteDoc(d.ref);
     await deleteDoc(ref('users/' + uid));
     try { await deleteUser(x); }
     catch (e) {
@@ -77,5 +82,7 @@ window.FBWEB = {
       await deleteUser(x);
     }
   },
+  // 하위 컬렉션(월별 기록 문서 등)의 문서를 모두 읽어요
+  async list(path) { const q = await getDocs(collection(db, ...path.split('/'))); return q.docs.map(d => ({ id: d.id, data: d.data() })); },
 };
 window.dispatchEvent(new Event('fbweb-ready'));
