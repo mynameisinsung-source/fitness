@@ -273,7 +273,7 @@ const ld=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?
 const sv=(k,v)=>{try{if(typeof syncStamp==='function')syncStamp(k,v);localStorage.setItem(k,JSON.stringify(v));if(typeof syncSoon==='function')syncSoon(k);return true}catch(e){toast('저장에 실패했어요. 백업으로 파일을 보관해두세요');return false}};
 let tT=0;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('show'),2000)}
-const APP_VERSION='2.9.8';
+const APP_VERSION='2.9.9';
 const K_KEY='gemini-api-key';
 const K_THEME='workout-theme';
 const ps=p=>document.documentElement.dataset.theme==='light'?p.replace('pose/','pose-light/'):p;
@@ -844,7 +844,7 @@ ${syncCard()}
 <div class="seg" style="margin:0">${[['light','☀️ 라이트'],['dark','🌙 다크'],['system','🔄 자동']].map(t=>`<button class="${themeGet()===t[0]?'on':''}" data-a="theme" data-p="${t[0]}">${t[1]}</button>`).join('')}</div></div>
 ${sec('내 운동 설정')}<div class="card" style="padding:4px 14px">
 ${L('운동 목표',ST.goal,'sedit','goal')}${L('운동 가능 시간',ST.mins+'분','sedit','mins')}${L('주 운동 횟수','주 '+ST.perWeek+'회','sedit','week')}${L('기본 휴식 시간',fmtSec(ST.restSec),'sedit','rest')}${L('운동 강도',ST.intensity||'미설정','sedit','inten')}${L('운동 경력',ST.exp||'미설정','sedit','exp')}${L('통증·부상 부위',(ST.pain||[]).join(', ')||'없음','sedit','painp')}${L('싫어하는 운동',ST.dislike||'없음','sedit','dislike')}${L('기본 정보 다시 설정','','profre')}</div>
-<div class="card" style="padding:4px 14px">${L('운동 환경',ST.place,'toenv')}${L('알림 설정','','go','alarm')}${L('운동 강도(RIR) 안내','','go','rir')}${L('백업 / 불러오기','','bak')}${L('이용약관 및 개인정보 처리방침','','go','terms')}${L('시작 화면 다시 보기','','welpv')}</div>
+<div class="card" style="padding:4px 14px">${L('운동 환경',ST.place,'toenv')}${L('알림 설정','','go','alarm')}${L('운동 강도(RIR) 안내','','go','rir')}${L('백업 / 불러오기','','bak')}${L('이용약관 및 개인정보 처리방침','','go','terms')}</div>
 <div class="mu" style="text-align:center">${AUTH?'기록이 구글 계정에 저장되고 있어요.':'구글로 로그인하면 기록이 계정에 저장돼요.'}<br>운동 기록 앱 v${APP_VERSION}<br>동작 그림: Everkinetic (CC BY-SA 4.0) · 근육 그림: react-body-highlighter (MIT)</div>`;
 }
 let ENV=null;
@@ -857,12 +857,14 @@ ${sec('사용 가능한 기구')}<div class="card" style="padding:4px 14px">${EQ
 <button class="btn" data-a="envsave">저장하기</button>`;
 }
 function vAlarm(){
+  if(NATIVE&&EXACT===null)exactCheck().then(()=>{if(cur().v==='alarm')render()});
   const row=(k,ico,t,d)=>`<div class="arow"><span class="aic">${ico}</span><div class="sp"><b>${t}</b><div class="mu">${d}</div></div><button class="sw ${ST.al[k]?'on':''}" data-a="alt" data-p="${k}" role="switch" aria-checked="${!!ST.al[k]}" aria-label="${t}"></button></div>`;
   const days=[1,2,3,4,5,6,0].map(d=>DAYS[d]).join('·');
   return hdr('알림 설정')+`<div class="card" style="padding:4px 14px">
 ${row('plan','⏰','운동 예정 알림',`매일 정한 시간에 그날 루틴(${esc(RT[new Date().getDay()].f)} 등)을 알려줘요.`)}
 ${ST.al.plan?`<div class="arow sub"><span class="aic"></span><span class="sp mu">알림 시간</span><input type="time" id="altime" data-c="altime" value="${esc(ST.al.planTime)}" class="tm"></div>`:''}
 ${row('rest','⏱️','휴식 종료 알림','휴식 시간이 끝나면 진동과 알림으로 알려줘요. 다른 앱을 보거나 화면이 꺼져 있어도 와요.')}
+${NATIVE&&ST.al.rest&&EXACT!==null?`<div class="arow sub"><span class="aic"></span><div class="sp"><span class="mu">${EXACT?'정확한 시각에 알려요 (알람 및 리마인더 허용됨)':'화면이 꺼져 있으면 알림이 1~2분 늦을 수 있어요. 설정에서 \'알람 및 리마인더\'를 허용하면 정확한 시각에 와요.'}</span></div>${EXACT?'':'<button class="btn sub" style="width:auto;padding:8px 12px;font-size:13px" data-a="exactgo">허용하기</button>'}</div>`:''}
 </div>
 <div class="mu" style="padding:0 4px">${NATIVE?'처음 한 번 알림 권한을 허용해주세요. 운동을 이미 시작한 날에는 홈 화면 안내가 사라져요.':'PC(웹)에서는 브라우저 탭이 열려 있을 때만 알림이 와요. 휴대폰 앱에서는 앱이 꺼져 있어도 알림이 와요.'}</div>`;
 }
@@ -948,6 +950,7 @@ function vTerms(){
 <h3>7. 삭제 방법과 이용자 권리</h3>
 <ul>
 <li><b>클라우드 기록 삭제</b>: 로그인한 상태에서 MY → 구글 계정 동기화 → "클라우드 기록 삭제"를 누르면 계정에 저장된 기록이 지워져요.</li>
+<li><b>계정 삭제(탈퇴)</b>: MY → 구글 계정 동기화 → "계정 삭제(탈퇴)"를 누르면 계정과 클라우드 기록이 모두 지워져요. 앱이 없어도 <a href="https://mynameisinsung-source.github.io/fitness/delete-account.html" target="_blank" rel="noopener">계정 삭제 페이지</a>에서 같은 구글 계정으로 로그인해 지울 수 있어요.</li>
 <li><b>백업 파일</b>: MY → 백업 / 불러오기로 만든 파일은 이용자의 기기·저장소에만 저장돼요.</li>
 <li><b>기기 기록 삭제</b>: 앱을 지우거나 브라우저의 사이트 데이터를 지우면 기기 안의 기록이 지워져요.</li>
 <li>몸무게 기록은 MY → 몸무게 기록에서 하나씩 지울 수 있어요.</li>
@@ -1180,7 +1183,14 @@ function sendExerciseRequest(name,desc,ai){
 
 /* ===== 휴식 종료 알림 (안드로이드: 예약 알림 / 웹: 브라우저 알림) ===== */
 const LN=()=>NATIVE&&window.Capacitor.Plugins.LocalNotifications;
-let restWebT=0,lnReady=false;
+let restWebT=0,lnReady=false,EXACT=null; // EXACT: 안드로이드 '알람 및 리마인더' 허용 여부 (null=아직 모름)
+/* 정확한 시각 알림은 사용자가 설정에서 직접 허용했을 때만 써요. 허용 안 했으면 조금 늦을 수 있는 일반 예약 알림으로 보내요.
+   (USE_EXACT_ALARM 권한은 Google Play에서 알람·캘린더 앱만 쓸 수 있어서 빼고, 사용자가 켜는 SCHEDULE_EXACT_ALARM만 써요) */
+async function exactCheck(){
+  const P=LN();if(!P||!P.checkExactNotificationSetting)return false;
+  try{const r=await P.checkExactNotificationSetting();EXACT=r&&r.exact_alarm==='granted'}catch(e){EXACT=false}
+  return EXACT;
+}
 async function restNotifPrep(){
   if(!ST.al.rest)return;
   try{
@@ -1196,7 +1206,7 @@ async function restNotifSchedule(){
   const at=SS.rest.endAt;if(at-Date.now()<1500)return;
   const e=SS.ex[SS.idx],title='휴식 끝! 다음 세트를 시작해요',body=`${e.n} · ${e.sets.length+1}세트째`;
   const P=LN();
-  if(P){try{await restNotifPrep();await P.cancel({notifications:[{id:1001}]});await P.schedule({notifications:[{id:1001,title,body,channelId:'rest',schedule:{at:new Date(at),allowWhileIdle:true},smallIcon:'ic_stat_rest',iconColor:'#22D6A5'}]})}catch(err){}return}
+  if(P){try{await restNotifPrep();await P.cancel({notifications:[{id:1001}]});const ex=await exactCheck();await P.schedule({notifications:[{id:1001,title,body,channelId:'rest',schedule:{at:new Date(at),allowWhileIdle:true},isExactNotification:ex,smallIcon:'ic_stat_rest',iconColor:'#22D6A5'}]})}catch(err){}return}
   if('Notification' in window&&Notification.permission==='granted'){
     clearTimeout(restWebT);
     restWebT=setTimeout(async()=>{try{const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(r)r.showNotification(title,{body,icon:'icons/icon-192.png',vibrate:[200,100,200],tag:'rest'});else new Notification(title,{body,icon:'icons/icon-192.png'})}catch(err){}},at-Date.now());
@@ -1214,7 +1224,7 @@ async function planNotifSync(){
     await P.schedule({notifications:[0,1,2,3,4,5,6].map(d=>{const n=planNames(d),e=est(n);return{
       id:2001+d,channelId:'plan',smallIcon:'ic_stat_rest',iconColor:'#22D6A5',
       title:`오늘의 운동: ${RT[d].f}`,body:`${n.length}개 운동 · 약 ${e.m}분 · 앱을 열고 운동을 시작해보세요`,
-      schedule:{on:{weekday:d+1,hour:h,minute:m},allowWhileIdle:true}}})});
+      schedule:{on:{weekday:d+1,hour:h,minute:m},allowWhileIdle:true},isExactNotification:false}})});
   }catch(e){}
 }
 function restNotifCancel(){
@@ -1222,7 +1232,7 @@ function restNotifCancel(){
   const P=LN();if(P)P.cancel({notifications:[{id:1001}]}).catch(()=>{});
 }
 document.addEventListener('visibilitychange',()=>{
-  if(document.visibilityState==='hidden')restNotifSchedule();else restNotifCancel();
+  if(document.visibilityState==='hidden')restNotifSchedule();else{restNotifCancel();if(EXACT===false&&cur().v==='alarm')exactCheck().then(v=>{if(v&&cur().v==='alarm')render()})}
 });
 
 /* ===== 구글 로그인 · 기기 간 동기화 (안드로이드 앱: Firebase) =====
@@ -1245,7 +1255,18 @@ const FB=()=>{
       signOut:()=>P.FirebaseAuthentication.signOut(),
       get:async ref=>{const g=await P.FirebaseFirestore.getDocument({reference:ref});return g&&g.snapshot&&g.snapshot.data},
       set:(ref,data)=>P.FirebaseFirestore.setDocument({reference:ref,data}),
-      del:ref=>P.FirebaseFirestore.deleteDocument({reference:ref})
+      del:ref=>P.FirebaseFirestore.deleteDocument({reference:ref}),
+      // 계정 삭제: 클라우드 문서를 먼저 지우고 Firebase 계정을 지워요. 로그인한 지 오래돼 거절되면 구글 로그인을 한 번 더 받고 다시 시도해요
+      async deleteAccount(uid){
+        await P.FirebaseFirestore.deleteDocument({reference:'users/'+uid});
+        try{await P.FirebaseAuthentication.deleteUser()}
+        catch(e){
+          if(!/recent.?(login|auth)/i.test(String(e&&((e.code||'')+' '+(e.message||'')))))throw e;
+          const r=await P.FirebaseAuthentication.signInWithGoogle();
+          if(!r||!r.user||r.user.uid!==uid)throw new Error('처음 로그인한 계정과 다른 계정을 골랐어요');
+          await P.FirebaseAuthentication.deleteUser();
+        }
+      }
     };
   }
   return window.FBWEB||null;
@@ -1358,7 +1379,7 @@ function syncCard(){
   if(!AUTH)return `<div class="card"><b>구글 계정 동기화</b><div class="mu" style="margin-top:2px">로그인하면 기록·리뷰·설정이 구글 계정에 저장돼서, 휴대폰과 PC에서 같은 기록을 보고, 앱을 다시 깔아도 그대로 돌아와요.</div><button class="btn gbtn" data-a="gsignin">${GLOGO}Google로 로그인</button></div>`;
   return `<div class="card"><div class="row"><div class="sp"><b>구글 계정 동기화</b><div class="mu">${esc(AUTH.email)}</div><div class="mu">마지막 동기화: ${ago(SYNC.at)}${SYNCING?' · 동기화 중…':''}</div>${SYNC.err?`<div class="mu" style="color:var(--wn)">${esc(SYNC.err)}</div>`:''}</div></div>
 <div class="row" style="gap:8px"><button class="btn sub sp" data-a="gsync">지금 동기화</button><button class="btn ghost sp" data-a="gsignout">로그아웃</button></div>
-<button class="btn ghost" style="font-size:13px;color:var(--wn);margin-top:2px" data-a="gwipe">클라우드 기록 삭제</button></div>`;
+<div class="row" style="gap:8px;margin-top:2px"><button class="btn ghost sp" style="font-size:13px;color:var(--wn)" data-a="gwipe">클라우드 기록 삭제</button><button class="btn ghost sp" style="font-size:13px;color:var(--wn)" data-a="gdelacct">계정 삭제(탈퇴)</button></div></div>`;
 }
 
 /* ===== 앱 전용: Gemini 질문 · 파일 저장 ===== */
@@ -1458,6 +1479,7 @@ envsave:()=>{
   else{ST.equip=ENV.list.slice();ST.todayEquip=null}
   saveST();ENV=null;toast('운동 환경을 저장했어요');back();
 },
+exactgo:async()=>{const P=LN();if(!P||!P.changeExactNotificationSetting)return;try{const r=await P.changeExactNotificationSetting();EXACT=r&&r.exact_alarm==='granted'}catch(e){}if(cur().v==='alarm')render()},
 alt:p=>{ST.al[p]=!ST.al[p];saveST();render();if(p==='plan')planNotifSync();if(p==='rest'&&ST.al.rest)restNotifPrep()},
 diff:p=>{RVD.diff=RVD.diff===p?'':p;render()},
 pain:p=>{RVD.pain=p;render()},
@@ -1522,7 +1544,6 @@ sesave:()=>{
   saveST();closeSheet();render();toast('저장했어요');
 },
 bak:()=>openSheet(backupHtml()),
-welpv:()=>go('welcome',{pv:1}),
 profre:()=>{pfInit();go('prof',{re:1})},
 pfsex:p=>{pfGrab();PF.sex=PF.sex===p?'':p;render()},
 pfplace:p=>{PF.place=p;PF.equip=(PLACE_EQ[p]||EQ_ALL).slice();render()},
@@ -1554,6 +1575,17 @@ gwipe:async(p,b)=>{
   try{await P.del('users/'+AUTH.uid);await P.signOut().catch(()=>{});AUTH=null;SYNC={at:0,email:'',err:''};try{localStorage.setItem(K_SYNC,JSON.stringify(SYNC))}catch(e){}
     render();toast('클라우드 기록을 지우고 로그아웃했어요. 이 기기의 기록은 남아 있어요')}
   catch(e){toast('삭제하지 못했어요: '+String(e&&e.message||e).slice(0,60))}
+},
+gdelacct:()=>{if(!AUTH)return;openSheet(`<div class="h2">계정을 삭제할까요?</div>
+<div class="mu" style="margin-top:8px;line-height:1.6">${esc(AUTH.email)} 계정과 클라우드에 저장된 <b>운동 기록·리뷰·설정·몸무게</b>가 모두 지워지고 되돌릴 수 없어요.<br>이 기기 안의 기록은 남아 있어요. 기기 기록까지 지우려면 앱을 삭제하거나 앱 데이터를 지워주세요.<br>보안을 위해 구글 로그인을 한 번 더 요청할 수 있어요.</div>
+<button class="btn" style="background:var(--wn);margin-top:14px" data-a="gdelgo">계정과 클라우드 기록 삭제</button><button class="btn ghost" data-a="shx">취소</button>`)},
+gdelgo:async(p,b)=>{
+  const P=FB();if(!P||!AUTH||!P.deleteAccount){toast('계정 삭제 기능을 불러오지 못했어요. 인터넷 연결을 확인해주세요');return}
+  b.disabled=true;b.textContent='삭제하는 중…';
+  try{await P.deleteAccount(AUTH.uid);await P.signOut().catch(()=>{});AUTH=null;SYNC={at:0,email:'',err:''};try{localStorage.setItem(K_SYNC,JSON.stringify(SYNC))}catch(e){}
+    closeSheet();render();toast('계정과 클라우드 기록을 삭제했어요. 이용해주셔서 고마워요')}
+  catch(e){b.disabled=false;b.textContent='계정과 클라우드 기록 삭제';const m=String(e&&(e.code||e.message)||e);
+    toast(/cancel|popup-closed/i.test(m)?'삭제를 취소했어요':'삭제하지 못했어요: '+m.slice(0,60))}
 },
 theme:p=>{try{localStorage.setItem(K_THEME,p)}catch(e){}themeApply();render()},
 lb:p=>lbOpen(p),lbx:()=>lbClose(),

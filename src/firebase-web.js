@@ -1,7 +1,7 @@
 // Firebase 웹 SDK 묶음: PC(웹)의 구글 로그인 + Firestore, 그리고 (웹·안드로이드 공통) 제미나이 질문.
 // `npm run build:firebase` 로 vendor/firebase-web.js 를 만들어요. 안드로이드 앱의 로그인·저장은 네이티브 플러그인을 써요.
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged } from 'firebase/auth';
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged, deleteUser, reauthenticateWithPopup } from 'firebase/auth';
 import { getFirestore, doc, getDoc, setDoc, deleteDoc } from 'firebase/firestore/lite';
 import { getAI, getGenerativeModel, GoogleAIBackend } from 'firebase/ai';
 
@@ -62,5 +62,20 @@ window.FBWEB = {
   async get(path) { const s = await getDoc(ref(path)); return s.exists() ? s.data() : null; },
   set: (path, data) => setDoc(ref(path), data),
   del: path => deleteDoc(ref(path)),
+  // 계정 삭제: 클라우드 문서(users/{uid})를 지우고 Firebase 계정을 지워요.
+  // 로그인한 지 오래돼 거절되면(requires-recent-login) 구글 로그인을 한 번 더 받고 다시 시도해요.
+  async deleteAccount(uid) {
+    const x = auth.currentUser;
+    if (!x || x.uid !== uid) throw new Error('로그인 상태가 아니에요');
+    await deleteDoc(ref('users/' + uid));
+    try { await deleteUser(x); }
+    catch (e) {
+      if (!/requires-recent-login/.test((e && e.code) || '')) throw e;
+      const p = new GoogleAuthProvider();
+      p.setCustomParameters({ prompt: 'select_account' });
+      await reauthenticateWithPopup(x, p); // 다른 계정을 고르면 auth/user-mismatch 로 멈춰요
+      await deleteUser(x);
+    }
+  },
 };
 window.dispatchEvent(new Event('fbweb-ready'));

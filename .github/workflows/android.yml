@@ -41,7 +41,7 @@ jobs:
           npm ci
           npm run sync
 
-      - name: Build release APK
+      - name: Build release APK + AAB
         working-directory: android
         env:
           VERSION_CODE: ${{ github.run_number }}
@@ -56,13 +56,20 @@ jobs:
             echo "::warning::KEYSTORE_BASE64 secret이 없어 임시 디버그 키로 서명해요. 다음 빌드는 업데이트 설치가 안 될 수 있어요."
           fi
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          # APK(휴대폰에 직접 설치용)와 AAB(Google Play 업로드용)를 같은 키로 함께 만들어요
+          ./gradlew assembleRelease bundleRelease --no-daemon
           cp app/build/outputs/apk/release/app-release.apk ../workout-log.apk
+          cp app/build/outputs/bundle/release/app-release.aab ../workout-log.aab
 
       - uses: actions/upload-artifact@v4
         with:
           name: workout-log-apk
           path: workout-log.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: workout-log-aab
+          path: workout-log.aab
 
       - name: Publish GitHub Release
         env:
@@ -86,6 +93,8 @@ jobs:
             echo "## 📱 안드로이드"
             echo "휴대폰에서 아래 **workout-log.apk** 를 눌러 내려받아 설치하세요. 깔린 앱 위에 덮어 설치하면 기록은 그대로 남아요."
             echo
+            echo "<sub>workout-log.aab 는 Google Play 업로드용이에요. 휴대폰에는 설치되지 않아요.</sub>"
+            echo
             echo "## 💻 PC (웹 버전)"
             echo "브라우저에서 바로 열기: **${WEB}**"
             echo "Chrome·Edge 주소창의 설치 아이콘(⊕)을 누르면 PC에도 앱처럼 설치돼요. 반영까지 1~2분 걸릴 수 있어요."
@@ -94,10 +103,10 @@ jobs:
           } > notes.md
           if gh release view "$TAG" >/dev/null 2>&1; then
             # 같은 버전을 다시 빌드하면 새 릴리스를 만들지 않고 APK와 설명만 바꿔요
-            gh release upload "$TAG" workout-log.apk --clobber
+            gh release upload "$TAG" workout-log.apk workout-log.aab --clobber
             gh release edit "$TAG" --notes-file notes.md --latest
           else
-            gh release create "$TAG" workout-log.apk \
+            gh release create "$TAG" workout-log.apk workout-log.aab \
               --target "${{ github.sha }}" \
               --title "운동 기록 v${VER}" \
               --notes-file notes.md \
