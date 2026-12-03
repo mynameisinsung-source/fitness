@@ -870,7 +870,7 @@ function sqLive(e){
 async function coachAsk(ex,q,live,out,btn,note){
   if(!out)return;
   if(!navigator.onLine){out.textContent='오프라인 상태예요. 인터넷에 연결된 뒤 다시 시도해주세요.';return}
-  if(!aiLeft()){out.textContent=AI_OUT;return}
+  if(!aiLeft()){out.textContent=aiOut();return}
   const a=logs.filter(l=>l.ex===ex&&!(live&&SS&&l.date===SS.date)).sort(cmpD),ds=[...new Set(a.map(l=>l.date))].sort(),lg=ds.length?exOn(ex,ds[ds.length-1]):null,fb=lg?suggest(lg).t:'';
   const hist=a.slice(0,6).map(l=>l.date+': '+l.sets.map(x=>wtxt(x)+'×'+num(x.r)+(x.rir!==''&&x.rir!=null?'(RIR '+x.rir+')':'')).join(', ')+(gaps(l.sets).length?' [세트 간 평균 '+fmtSec(gaps(l.sets).reduce((p,q)=>p+q,0)/gaps(l.sets).length)+', 계획 휴식 '+fmtSec(restFor(ex))+']':'')+(l.note?' (리뷰: '+l.note+')':'')).join('\n');
   await wgLoad();
@@ -1049,13 +1049,16 @@ const TERMS_DATE='2026년 12월 2일';
 const K_CONSENT='ai-consent-v1';
 /* AI 사람별 하루 사용 한도. 앱 전체 Gemini 무료 한도(모델당 하루 약 20회)를 한 사람이 다 쓰지 않게 막아요.
    설정(ST.ai)에 저장돼서 구글 로그인하면 기기를 바꿔도 이어져요. 기기에서 막는 것이라 일부러 우회하는 것까지 막지는 못해요. */
-const AI_DAY=5;
+/* 등급별 한도. 나중에 월정액(더 높은 한도·더 좋은 모델)을 붙일 때 등급만 더하고 aiTier()가 구독 상태를 보게 하면 돼요.
+   models는 그 등급이 쓸 Gemini 모델 순서예요(지금은 무료 등급만 있고, 실제 호출 모델은 src/firebase-web.js의 MODELS). */
+const AI_TIERS={free:{day:5,label:'무료',models:['gemini-flash-latest','gemini-3-flash-preview']}};
+const aiTier=()=>AI_TIERS.free; // 결제 기능이 생기면 여기서 구독 등급을 돌려줘요
 const aiUsed=()=>ST.ai&&ST.ai.d===today()?num(ST.ai.n):0;
-const aiLeft=()=>Math.max(0,AI_DAY-aiUsed());
-const aiLeftTxt=()=>aiLeft()?`오늘 남은 AI 사용 ${aiLeft()}/${AI_DAY}회`:`오늘 AI 사용 ${AI_DAY}회를 모두 썼어요 · 내일 다시 쓸 수 있어요`;
+const aiLeft=()=>Math.max(0,aiTier().day-aiUsed());
+const aiLeftTxt=()=>aiLeft()?`오늘 남은 AI 사용 ${aiLeft()}/${aiTier().day}회`:`오늘 AI 사용 ${aiTier().day}회를 모두 썼어요 · 내일 다시 쓸 수 있어요`;
 const aiLeftEl=()=>`<div class="mu ailf" style="font-size:12px;margin-top:6px;text-align:center">${aiLeftTxt()}</div>`;
 function aiSpend(){ST.ai={d:today(),n:aiUsed()+1};saveST();document.querySelectorAll('.ailf').forEach(e=>{e.textContent=aiLeftTxt()})}
-const AI_OUT='오늘 AI 사용 '+AI_DAY+'회를 모두 썼어요. 한도는 자정에 다시 채워져요.';
+const aiOut=()=>'오늘 AI 사용 '+aiTier().day+'회를 모두 썼어요. 한도는 자정에 다시 채워져요.';
 const aiConsent=()=>{try{return localStorage.getItem(K_CONSENT)==='2'}catch(e){return false}};
 function vTerms(){
   return hdr('이용약관 및 개인정보 처리방침')+`<div class="card terms">
@@ -1302,7 +1305,7 @@ const REQUEST_FORM_ID='xbgonjlk'; // Formspree 폼 ID. 비우면 메일을 보�
 async function ceAi(){
   const n=CE.n.trim();if(!n){toast('운동 이름을 먼저 입력해주세요');return}
   if(!aiConsent()){openSheet(consentHtml(()=>'ceaigo'));return}
-  if(!aiLeft()){toast(AI_OUT);return}
+  if(!aiLeft()){toast(aiOut());return}
   const b=$('#ceaib');if(b){b.disabled=true;b.textContent='AI가 채우는 중…'}
   await wgLoad();
   const prompt=`너는 웨이트 트레이닝 전문가야. 아래 운동의 정보를 JSON 하나로만 답해. 설명이나 코드블록 없이 JSON만.
