@@ -392,8 +392,8 @@ const SL={
  core:['플랭크','크런치','라잉 레그 레이즈'],core2:['라잉 레그 레이즈','크런치','플랭크']};
 const DT={
  fa:['전신 A',['sq','hpush','vpull','hinge','vpush','core','bi','tri']],
- fb:['전신 B',['hinge','vpush','hpull','sq2','ipush','core2','lat','bi2']],
- fc:['전신 C',['sq','ipush','hpull','glute','lat','core','tri','rear']],
+ fb:['전신 B',['hinge','ipush','hpull','sq2','vpush','core2','lat','bi2']],
+ fc:['전신 C',['sq','vpush','vpull','glute','ipush','lat','core','tri']],
  up:['상체',['hpush','vpull','vpush','hpull','lat','bi','tri','rear']],
  up2:['상체 B',['ipush','hpull','vpull','vpush','rear','bi2','tri2','lat']],
  lo:['하체 + 복근',['sq','hinge','lunge','curl','calf','core','ext']],
@@ -402,21 +402,80 @@ const DT={
  pull:['당기기 (등·이두)',['vpull','hpull','pullover','rear','bi','bi2','core']],
  legs:['하체 + 복근',['sq','hinge','lunge','curl','ext','calf','core']]};
 const WEEK={1:{3:'fa'},2:{1:'fa',4:'fb'},3:{1:'fa',3:'fb',5:'fc'},4:{1:'up',2:'lo',4:'up2',5:'lo2'},5:{1:'up',2:'lo',4:'push',5:'pull',6:'legs'},6:{1:'push',2:'pull',3:'legs',4:'push',5:'pull',6:'legs'}};
-const SLOTS_BY_MIN={30:3,45:4,60:5,90:6,120:7};
+/* ===== 루틴 규칙 (연구 근거) — 공용 기준 ROUTINE_RULES(아래 '운동 처방 공용 기준')를 리뷰 규칙과 같이 써요 =====
+   - 부위별 주간 직접 세트 수: 경력에 따라 처음~1년 6~10, 1~3년 10~16, 3년+ 12~20 (Schoenfeld 2017 용량-반응 메타분석)
+   - 각 부위 주 2회 이상 (Schoenfeld 2016 빈도 메타분석)
+   - 반복: 복합 6~10 · 보조 8~12 · 고립 12~20 (6~30회 범위 근비대 비슷, Schoenfeld 2017) / 감량·체력 목표는 조금 높게
+   - 한계까지 남길 횟수(RIR): 가볍게 3 · 보통 1~2 · 강하게 0~1, 처음이면 복합 운동은 2~3
+   - 휴식: 복합 2~3분 · 고립 60~90초 (Schoenfeld 2016 휴식 연구) */
+/* 루틴 쪽 세부값 (공용 기준 ROUTINE_RULES에서 정하지 않은 것) */
+const RT_RULES={
+  smallRatio:0.6,                    // 팔·종아리·복근 주간 세트는 큰 부위의 60% (복합 운동에서 간접 자극을 받아서)
+  maxSets:{big:5,acc:5,iso:4},startSets:{big:3,acc:2,iso:2},
+  setWork:40,exSetup:60,warmup:300   // 시간 계산(초): 세트당 동작 시간, 운동 바꾸는 시간, 준비운동
+};
+const expOf=P=>ROUTINE_RULES.sets[P.exp]?P.exp:'1년 미만';
+const isNov=P=>expOf(P)==='처음이에요'||expOf(P)==='1년 미만';
+const goalK=g=>g==='체지방 감량'||g==='체력 향상'?'fit':g==='건강 유지'?'hlth':'hyp';
+const kindOf=n=>exKind(n);
+/* 주간 세트를 세는 부위 (주 자극 근육 기준) */
+const VG={chest:'가슴','upper-back':'등',trapezius:'등','front-deltoids':'어깨','back-deltoids':'어깨',quads:'허벅지 앞',glutes:'엉덩이·허벅지 뒤',hamstrings:'엉덩이·허벅지 뒤',biceps:'이두',triceps:'삼두',calves:'종아리',abs:'복근'};
+const VG_BIG=['가슴','등','어깨','허벅지 앞','엉덩이·허벅지 뒤'],VG_SMALL=['이두','삼두','종아리','복근'];
+const vgOf=n=>[...new Set(musOf(n)[0].map(m=>VG[m]).filter(Boolean))];
+const vg2Of=n=>{const a=vgOf(n);return [...new Set(musOf(n)[1].map(m=>VG[m]).filter(Boolean))].filter(x=>!a.includes(x))}; // 보조 자극 부위는 0.5세트로 세요
+function vgTarget(P){const [lo,hi]=ROUTINE_RULES.sets[expOf(P)],o={};VG_BIG.forEach(g=>o[g]=[lo,hi]);VG_SMALL.forEach(g=>o[g]=[Math.round(lo*RT_RULES.smallRatio),Math.round(hi*RT_RULES.smallRatio)]);return o}
+/* 운동 하나의 처방: 세트·반복·RIR·휴식 */
+function rxFor(n,P,sets){
+  P=P||ST;const k=kindOf(n),gk=goalK(P.goal);
+  let [lo,hi]=ROUTINE_RULES.reps[k];
+  if(gk==='fit')[lo,hi]={big:[8,12],acc:[10,15],iso:[15,20]}[k];     // 감량·체력: 반복 조금 높게
+  else if(gk==='hlth'&&k==='big')lo=8;
+  if(isNov(P)&&k==='big'&&lo<8){lo=8;hi=Math.max(hi,12)}               // 처음이면 큰 운동도 조금 가볍게
+  let reps=lo+'~'+hi;
+  if(/플랭크/.test(n))reps='30~60초';else if(/런지|원암/.test(n))reps=(/런지/.test(n)?'다리별 ':'팔별 ')+reps;
+  const ri=ROUTINE_RULES.rir[P.intensity]||ROUTINE_RULES.rir['보통'];
+  let rir=ri[0]===ri[1]?String(ri[0]):ri[0]+'~'+ri[1];if(isNov(P)&&k==='big'&&ri[1]<3)rir='2~3';
+  const rr=ROUTINE_RULES.rest[k],rest=gk==='hyp'?Math.round((rr[0]+rr[1])/2/15)*15:rr[0]; // 근비대는 범위 가운데, 감량·체력은 짧은 쪽
+  return{s:sets||RT_RULES.startSets[k],r:reps,rir,rest};
+}
+const rxTxt=x=>`${x.s}세트 × ${/초$/.test(x.r)?x.r:x.r+'회'} · RIR ${x.rir} · 휴식 ${fmtSec(x.rest)}`;
+const descFor=(g,n)=>{const x=dayRx(g,n);return x?rxTxt(x):((CAT[n]||{}).desc||'')};
+const dayRx=(g,n)=>{const d=rtDay(g),x=d.p&&d.p[n];if(x)return x;return rtLegacy()?null:rxFor(n,ST,(CAT[n]&&CAT[n].custom&&CAT[n].sets)||null)};
+const exTime=x=>x.s*(x.rest+RT_RULES.setWork)+RT_RULES.exSetup;
+const dayTime=(names,p)=>RT_RULES.warmup+names.reduce((a,n)=>a+exTime(p[n]),0);
+/* 주간 세트 수 집계 */
+function weekVol(r,gs){const o={};[...VG_BIG,...VG_SMALL].forEach(g=>o[g]=0);[0,1,2,3,4,5,6].forEach(g=>{const d=r.d[g];if(!d)return;d.i.forEach(n=>{const x=(d.p&&d.p[n])||(gs?gs(g,n):null);if(!x)return;vgOf(n).forEach(v=>{if(v in o)o[v]+=x.s});vg2Of(n).forEach(v=>{if(v in o)o[v]+=x.s/2})})});return o}
 function rtTemplate(P){
-  P=P||ST;
-  const n=Math.max(1,Math.min(6,num(P.perWeek)||3)),cnt=SLOTS_BY_MIN[P.mins]||(num(P.mins)>=90?6:num(P.mins)<=30?3:5);
+  P=P||ST;const R=RT_RULES;
+  const n=Math.max(1,Math.min(6,num(P.perWeek)||3)),mins=num(P.mins)||60,budget=mins*60;
+  const cnt=Math.max(3,Math.min(8,Math.round(mins/12)));
   const eq=P.equip||EQ_ALL,pains=(P.pain||[]).filter(x=>PAIN_AVOID[x]);
   const dis=String(P.dislike||'').split(/[,،、\n]/).map(x=>x.trim()).filter(Boolean);
   const nov=!P.exp||P.exp==='처음이에요'; // 처음이면 바벨 큰 운동 대신 덤벨·머신부터
   const ok=nm=>okEq(nm,eq)&&!(nov&&/^바벨 /.test(nm))&&!pains.some(x=>PAIN_AVOID[x].test(nm))&&!dis.some(x=>nm.includes(x)||x.includes(nm));
-  const d={};[0,1,2,3,4,5,6].forEach(g=>{d[g]={f:'',m:'',i:[]}});
-  Object.entries(WEEK[n]).forEach(([g,t])=>{
-    const [title,slots]=DT[t],used=[];
-    for(const sl of slots){if(used.length>=cnt)break;const pick=SL[sl].find(x=>ok(x)&&!used.includes(x));if(pick)used.push(pick)}
-    d[g]={f:title,m:'',i:used};
+  const d={};[0,1,2,3,4,5,6].forEach(g=>{d[g]={f:'',m:'',i:[],p:{}}});
+  const days=Object.keys(WEEK[n]).map(Number);
+  days.forEach(g=>{
+    const [title,slots]=DT[WEEK[n][g]],used=[],p={};
+    for(const sl of slots){if(used.length>=cnt)break;const pick=SL[sl].find(x=>ok(x)&&!used.includes(x));if(pick){used.push(pick);p[pick]=rxFor(pick,P)}}
+    while(used.length>2&&dayTime(used,p)>budget){const x=used.pop();delete p[x]} // 시간이 모자라면 뒤쪽(작은) 운동부터 빼요
+    d[g]={f:title,m:'',i:used,p};
   });
-  return{lg:0,auto:1,d};
+  /* 부위별 주간 목표(범위 아래쪽~가운데)에 모자란 만큼 세트를 더해요. 시간 안에서, 운동당 최대 세트까지만 */
+  const tgt=vgTarget(P),aim=g=>Math.round((tgt[g][0]+tgt[g][1])/2);
+  const r={lg:0,auto:1,d};
+  for(let guard=0;guard<200;guard++){
+    const v=weekVol(r),need=Object.keys(tgt).filter(g=>v[g]<aim(g)).sort((a,b)=>(v[a]/aim(a))-(v[b]/aim(b)));
+    let done=false;
+    for(const g of need){
+      const cand=[];days.forEach(dg=>d[dg].i.forEach(nm=>{const x=d[dg].p[nm];if(vgOf(nm).includes(g)&&x.s<R.maxSets[kindOf(nm)]&&dayTime(d[dg].i,d[dg].p)+x.rest+R.setWork<=budget&&!vgOf(nm).some(o=>o!==g&&v[o]>=tgt[o][1]*1.25))cand.push([dg,nm,x])}));
+      if(!cand.length)continue;
+      cand.sort((a,b)=>a[2].s-b[2].s||dayTime(d[a[0]].i,d[a[0]].p)-dayTime(d[b[0]].i,d[b[0]].p));
+      cand[0][2].s++;done=true;break;
+    }
+    if(!done)break;
+  }
+  return r;
 }
 function routine(){
   if(ST.rt&&ST.rt.d)return ST.rt;
@@ -424,7 +483,7 @@ function routine(){
   (ST.custom||[]).forEach(x=>(x&&x.days||[]).forEach(g=>{const day=r.d[g];if(day&&!day.i.includes(x.n))day.i.push(x.n)})); // 예전 버전에서 운동 추가할 때 고른 요일
   return r;
 }
-const rtDay=g=>routine().d[g]||{f:'',m:'',i:[]};
+const rtDay=g=>routine().d[g]||{f:'',m:'',i:[],p:{}};
 const dayTitle=g=>{const x=rtDay(g);return x.f||(x.i.length?DAYS[g]+'요일 운동':'쉬는 날')};
 const daysOf=n=>[1,2,3,4,5,6,0].filter(g=>rtDay(g).i.includes(n));
 /* 루틴을 고치기 시작하면 지금 보이는 루틴을 그대로 저장해요 */
@@ -436,6 +495,17 @@ const eqNow=()=>ST.todayEquip&&ST.todayEquip.date===today()?ST.todayEquip.list:S
 const okEq=(n,list)=>{const r=EQR[n];if(!r)return true;return r.split('|').some(a=>a.split('+').every(k=>list.includes(k)))};
 const eqLabel=n=>{const r=EQR[n];return r==null?'':r===''?'맨몸':r.split('|').map(a=>a.replace(/\+/g,'·')).join(' 또는 ')};
 const isDb=n=>/덤벨/.test(n)&&!/스미스/.test(n);
+
+/* ===== 운동 처방 공용 기준 (루틴·리뷰 공통) ===== */
+const ROUTINE_RULES={
+  sets:{'처음이에요':[6,10],'1년 미만':[6,10],'1~3년':[10,16],'3년 이상':[12,20]},
+  freq:2,
+  reps:{big:[6,10],acc:[8,12],iso:[12,20]},
+  rir:{'가볍게':[3,3],'보통':[1,2],'강하게':[0,1]},
+  rest:{big:[120,180],acc:[120,180],iso:[60,90]}
+};
+/* 운동 종류: big 큰 복합 운동, acc 보조 복합 운동, iso 고립 운동 */
+const exKind=n=>/스쿼트|데드리프트|레그 프레스/.test(n)&&!/맨몸|고블릿/.test(n)||/바벨|스미스/.test(n)&&/벤치프레스|오버헤드 프레스|숄더프레스|로우/.test(n)?'big':/스쿼트|런지|힙 쓰러스트|벤치프레스|덤벨 프레스|체스트 프레스|푸시업|숄더프레스|오버헤드 프레스|풀업|랫풀|로우|JM/.test(n)?'acc':'iso';
 
 /* ===== 기록 계산 ===== */
 const cmpD=(a,b)=>a.date<b.date?1:a.date>b.date?-1:b.id-a.id;
@@ -713,12 +783,12 @@ function tab(v){stack=[{v,p:{}}];render();toTop()}
 const hdr=(t,r)=>`<div class="hdr"><button class="ib" data-a="back" aria-label="뒤로">${ic('back')}</button><div class="hdr-t">${esc(t)}</div><div class="hdr-r">${r||''}</div></div>`;
 const sec=(t,r)=>`<div class="sec"><h2 class="h2">${t}</h2>${r||''}</div>`;
 function planNames(g){const n=rtDay(g).i.slice();if(ST.extra&&ST.extra.date===today())ST.extra.list.forEach(x=>{if(!n.includes(x))n.push(x)});return n}
-function est(names){let s=0;names.forEach(n=>{s+=(CAT[n]||{sets:3}).sets});return{n:names.length,s,m:Math.max(5,Math.round((s*2.5+names.length*1.5)/5)*5)}}
+function est(names,g){let s=0,t=0;names.forEach(n=>{const x=g!=null&&dayRx(g,n);if(x){s+=x.s;t+=exTime(x)}else{const k=(CAT[n]||{sets:3}).sets;s+=k;t+=k*150+90}});return{n:names.length,s,m:Math.max(5,Math.round((t+(names.length?RT_RULES.warmup:0))/60/5)*5)}}
 const doneToday=n=>logs.some(l=>l.ex===n&&l.date===today());
 
 /* ===== 홈 ===== */
 function vHome(){
-  const g=VD,r=rtDay(g),names=planNames(g),e=est(names),isT=g===new Date().getDay(),rest=!names.length;
+  const g=VD,r=rtDay(g),names=planNames(g),e=est(names,g),isT=g===new Date().getDay(),rest=!names.length;
   const gs=names;
   const hasLog=logs.some(l=>l.date===today());
   const now=new Date(),nm=now.getHours()*60+now.getMinutes(),pm=(ST.al.planTime||'07:00').split(':').map(Number);
@@ -737,7 +807,7 @@ ${rest?`<div class="mu" style="margin-top:4px">회복도 운동이에요. 가볍
 ${isT||rest?'':`<div class="mu" style="margin-top:8px">다른 요일 루틴이에요. 기록은 오늘 날짜로 저장돼요.</div>`}
 ${act}${r.m?`<div class="mu" style="margin-top:10px">※ ${esc(r.m)}</div>`:''}</div>
 ${sec(isT?'오늘의 루틴':DAYS[g]+'요일 루틴',`<button class="lnk" data-a="rted" data-p="${g}">루틴 편집</button>`)}
-${rest?`<div class="card mu">쉬는 날이에요. ${routine().auto?'내 정보(주 '+esc(ST.perWeek)+'회)에 맞춰 고른 기본 루틴이에요. ':''}'루틴 편집'에서 이 요일에 운동을 넣을 수 있어요.</div>`:''}${names.map(n=>`<button class="item ${doneToday(n)?'dn':''}" data-a="detail" data-p="${esc(n)}">${thumb(n)}<div class="sp"><b>${doneToday(n)?'✓ ':''}${esc(n)}</b><div class="mu">${esc((CAT[n]||{}).desc||'')}</div></div>${ic('chev')}</button>`).join('')}
+${rest?`<div class="card mu">쉬는 날이에요. ${routine().auto?'내 정보(주 '+esc(ST.perWeek)+'회)에 맞춰 고른 기본 루틴이에요. ':''}'루틴 편집'에서 이 요일에 운동을 넣을 수 있어요.</div>`:''}${names.map(n=>`<button class="item ${doneToday(n)?'dn':''}" data-a="detail" data-p="${esc(n)}">${thumb(n)}<div class="sp"><b>${doneToday(n)?'✓ ':''}${esc(n)}</b><div class="mu">${esc(descFor(g,n))}</div></div>${ic('chev')}</button>`).join('')}
 ${sec('최근 기록',`<button class="lnk" data-a="tab" data-p="log">전체 보기</button>`)}
 ${rec.length?rec.map(x=>`<div class="item">${thumb(x.ex,'s')}<div class="sp"><b>${esc(x.ex)}</b><div class="mu">${md(x.date)}</div></div><b style="font-variant-numeric:tabular-nums">${esc(bestTxt(x.sets))}</b></div>`).join(''):'<div class="card mu">아직 기록이 없어요. 첫 운동을 시작해보세요.</div>'}`;
 }
@@ -753,13 +823,21 @@ function vRted(p){
 <div class="days">${[1,2,3,4,5,6,0].map(x=>`<button data-a="rtg" data-p="${x}" class="${x===g?'on':''} ${x===new Date().getDay()?'t':''}">${DAYS[x]}${rtDay(x).i.length?'':'<br><span style="font-size:10px">휴식</span>'}</button>`).join('')}</div>
 <div class="card"><label for="rtf" style="margin-top:0">${DAYS[g]}요일 이름</label><input id="rtf" data-c="rtf" value="${esc(d.f)}" placeholder="${L.length?'예: 가슴 + 삼두':'쉬는 날'}" autocomplete="off">
 ${sec(`운동 ${L.length}개`,L.length?`<button class="lnk" style="color:var(--wn)" data-a="rtrest">쉬는 날로 만들기</button>`:'')}
-${L.length?L.map((n,i)=>`<div class="item" style="gap:8px">${thumb(n,'s')}<div class="sp"><b>${esc(n)}</b><div class="mu" style="font-size:12px">${esc((CAT[n]||{}).desc||'')}${okEq(n,ST.equip||EQ_ALL)?'':' · <span style="color:var(--wn)">가진 기구로 어려워요</span>'}</div></div>
+${L.length?L.map((n,i)=>`<div class="item" style="gap:8px">${thumb(n,'s')}<div class="sp"><b>${esc(n)}</b><div class="mu" style="font-size:12px">${esc(descFor(g,n))}${okEq(n,ST.equip||EQ_ALL)?'':' · <span style="color:var(--wn)">가진 기구로 어려워요</span>'}</div></div>
 <button class="ib" data-a="rtmv" data-p="${i}|-1" aria-label="위로" ${i?'':'disabled style="opacity:.3"'}>▲</button><button class="ib" data-a="rtmv" data-p="${i}|1" aria-label="아래로" ${i<L.length-1?'':'disabled style="opacity:.3"'}>▼</button><button class="x" data-a="rtdel" data-p="${i}" aria-label="${esc(n)} 빼기">✕</button></div>`).join(''):'<div class="mu" style="padding:8px 0">쉬는 날이에요. 운동을 넣으면 운동하는 날이 돼요.</div>'}
 <button class="btn sub" data-a="rtadd" style="margin-top:8px">+ 운동 넣기</button></div>
-${sec('기본 루틴')}<div class="card"><div class="mu" style="font-size:14px">내 정보(${rtBasis()})에 맞춰 요일별 운동을 다시 골라요. 지금 루틴은 바뀌어요.</div>
+${rtVolCard(r)}${sec('기본 루틴')}<div class="card"><div class="mu" style="font-size:14px">내 정보(${rtBasis()})에 맞춰 요일별 운동을 다시 골라요. 지금 루틴은 바뀌어요.</div>
 <button class="btn sub" data-a="rtauto" style="margin-top:10px">내 정보에 맞는 기본 루틴으로 바꾸기</button>
 ${logsLegacy()&&!r.lg?`<button class="btn ghost" data-a="rtold">예전 루틴으로 되돌리기</button>`:''}
 <button class="btn ghost" data-a="profre">내 정보(주 횟수·시간·기구·통증) 고치기</button></div>`;
+}
+function rtVolCard(r){
+  if(r.lg&&!Object.values(r.d).some(d=>d.p))return '';
+  const v=weekVol(r,(g,n)=>dayRx(g,n)),t=vgTarget(ST),fq={};
+  [0,1,2,3,4,5,6].forEach(g=>{const s=new Set();(r.d[g]||{i:[]}).i.forEach(n=>[...vgOf(n),...vg2Of(n)].forEach(x=>s.add(x)));s.forEach(x=>fq[x]=(fq[x]||0)+1)});
+  const row=g=>{const n=v[g],[lo,hi]=t[g],c=n<lo?(VG_SMALL.includes(g)?'var(--mu)':'var(--wn)'):n>hi?'var(--bl)':'var(--ac)';return `<div class="row" style="padding:5px 0"><span class="sp">${g}</span><span class="mu" style="font-size:12px;margin-right:8px">주 ${fq[g]||0}회 · 목표 ${lo}~${hi}</span><b style="color:${c};min-width:44px;text-align:right">${Math.round(n)}세트</b></div>`};
+  return sec('부위별 주간 세트')+`<div class="card">${VG_BIG.map(row).join('')}<div style="border-top:1px solid var(--bd);margin:6px 0"></div>${VG_SMALL.map(row).join('')}
+<div class="mu" style="font-size:12px;margin-top:8px">주 자극 근육은 1세트, 보조 자극 근육은 0.5세트로 세요. 경력(${esc(expOf(ST))})에 맞춘 목표예요. 부위마다 주 2회 이상 나누면 좋아요. 팔·종아리·복근은 목표보다 적어도 괜찮아요(큰 운동에서 함께 자극돼요).</div></div>`;
 }
 function rtAddHtml(){
   const L=rtDay(RTG).i,q=RTQ.trim().toLowerCase(),eq=ST.equip||EQ_ALL;
@@ -803,7 +881,7 @@ function vDetail(p){
 <div class="card">${im.length?`<div class="photos"><figure><button class="zoom" data-a="lb" data-p="${esc(n)}" aria-label="${esc(n)} 동작 크게 보기"><img class="th l" src="${ps(im[0])}" alt="${esc(n)} 시작 자세"></button><figcaption>시작 자세</figcaption></figure><figure><button class="zoom" data-a="lb" data-p="${esc(n)}" aria-label="${esc(n)} 동작 크게 보기"><img class="th l" src="${ps(im[1])}" alt="${esc(n)} 끝 자세"><span class="pl">${ic('play')}</span></button><figcaption>끝 자세 · 눌러서 동작 보기</figcaption></figure></div>`:''}
 <div style="margin-top:10px"><span class="tag">${esc(c.p||c.g||'기타')}</span><span class="tag b">${esc(eqLabel(n)||'기구 없음')}</span></div>
 ${im.length?'<div class="mu" style="margin-top:6px">동작 그림: Everkinetic (CC BY-SA 4.0)을 앱 스타일로 다시 칠했어요. 빨간 부분이 자극 부위예요.</div>':''}</div>
-<div class="card"><div class="mu">추천 세트</div><div style="font-weight:700;margin-top:2px">${esc(c.desc||'-')}</div>
+<div class="card"><div class="mu">추천 세트</div><div style="font-weight:700;margin-top:2px">${esc(daysOf(n).length?descFor(daysOf(n).includes(VD)?VD:daysOf(n)[0],n):(!rtLegacy()?rxTxt(rxFor(n)):c.desc)||'-')}</div>
 <div class="row" style="margin-top:10px"><span class="mu sp">세트 사이 휴식</span><button class="btn sm sub" data-a="radj" data-p="${esc(n)}|-15">−15</button><b style="font-variant-numeric:tabular-nums;min-width:48px;text-align:center">${fmtS(restFor(n))}</b><button class="btn sm sub" data-a="radj" data-p="${esc(n)}|15">+15</button></div></div>
 <div class="stats" style="grid-template-columns:1fr 1fr"><div class="stat"><div class="mu">최고 기록</div><b>${all.length?esc(bestTxt(all.flatMap(l=>l.sets))):'-'}</b></div><div class="stat"><div class="mu">최근 기록</div><b>${lg?esc(bestTxt(lg.sets)):'-'}</b>${lg?`<span class="mu">${md(lg.date)}</span>`:''}</div></div>
 ${sec('왜 추천하나요?')}<div class="card">${why.map(w=>`<div class="li">${esc(w)}</div>`).join('')}</div>
@@ -812,16 +890,17 @@ ${c.custom?`<div class="row" style="gap:8px"><button class="btn sub sp" data-a="
 }
 
 /* ===== 운동 진행 ===== */
-function mkEx(n,date){
-  const c=CAT[n]||{sets:3};
+function mkEx(n,date,g){
+  const c=CAT[n]||{sets:3},x=dayRx(g==null?pd(date).getDay():g,n);
   const done=logs.filter(l=>l.ex===n&&l.date===date).flatMap(l=>l.sets).map(s=>Object.assign({w:s.w,r:s.r,rir:s.rir},s.t?{t:s.t}:{}));
-  return{n,plan:c.sets||3,sets:done,cur:null};
+  return{n,plan:(x&&x.s)||c.sets||3,sets:done,cur:null};
 }
 function curOf(e){
   if(e.cur)return e.cur;
   const last=e.sets[e.sets.length-1],pv=prevOn(e.n,SS.date),c=CAT[e.n]||{};
   const t=ST.targets[e.n];
-  let w=last?last.w:(t?t.w:(pv?maxW(pv.sets):(c.kg||0))),r=last?last.r:(pv?pv.sets[0].r:10);
+  const rx=dayRx(pd(SS.date).getDay(),e.n),r0=rx&&parseInt(rx.r.replace(/^\D+/,''))||10;
+  let w=last?last.w:(t?t.w:(pv?maxW(pv.sets):(c.kg||0))),r=last?last.r:(pv?pv.sets[0].r:r0);
   e.cur={w:r2(num(w)),r:String(num(r)||10),rir:''};
   return e.cur;
 }
@@ -829,7 +908,7 @@ function startSession(g){
   if(SS&&!SS.fin){go('sess');return}
   const date=today(),names=planNames(g);
   if(!names.length){toast('이 날은 쉬는 날이에요. 운동 탭에서 운동을 추가해보세요');return}
-  SS={date,start:Date.now(),idx:0,f:dayTitle(g),ex:names.map(n=>mkEx(n,date)),rest:{run:false,left:0,endAt:0}};SS.rest.left=curRest();
+  SS={date,start:Date.now(),idx:0,f:dayTitle(g),ex:names.map(n=>mkEx(n,date,g)),rest:{run:false,left:0,endAt:0}};SS.rest.left=curRest();
   saveSS();go('sess');
 }
 function saveEx(i){
@@ -868,7 +947,7 @@ ${e.sets.length?`<table class="st"><tr><th>세트</th><th>중량</th><th>횟수<
 }
 function wstep(d){const e=SS.ex[SS.idx],cu=curOf(e),st=isDb(e.n)?2:2.5;cu.w=r2(Math.max(0,num(cu.w)+d*st));saveSS();render()}
 function rstep(d){const e=SS.ex[SS.idx],cu=curOf(e);cu.r=String(Math.max(0,num(cu.r)+d));saveSS();render()}
-const restFor=n=>(ST.restBy&&ST.restBy[n])||ST.restSec;
+const restFor=n=>(ST.restBy&&ST.restBy[n])||(!rtLegacy()&&!ST.restSet&&dayRx(new Date().getDay(),n)||{}).rest||ST.restSec;
 const curRest=()=>restFor(SS.ex[SS.idx].n);
 function startRest(){const t=curRest();SS.rest={run:true,left:t,endAt:Date.now()+t*1000};restNotifPrep()}
 function restAdj(n,d){
@@ -1434,7 +1513,7 @@ async function planNotifSync(){
     let st=await P.checkPermissions();if(st.display!=='granted')st=await P.requestPermissions();if(st.display!=='granted')return;
     await P.createChannel({id:'plan',name:'운동 예정 알림',description:'정한 시간에 오늘 루틴을 알려줘요',importance:4,vibration:true,visibility:1});
     const [h,m]=(ST.al.planTime||'07:00').split(':').map(Number);
-    const ns=[0,1,2,3,4,5,6].filter(d=>rtDay(d).i.length).map(d=>{const n=planNames(d),e=est(n);return{
+    const ns=[0,1,2,3,4,5,6].filter(d=>rtDay(d).i.length).map(d=>{const n=planNames(d),e=est(n,d);return{
       id:2001+d,channelId:'plan',smallIcon:'ic_stat_rest',iconColor:'#22D6A5',
       title:`오늘의 운동: ${dayTitle(d)}`,body:`${n.length}개 운동 · 약 ${e.m}분 · 앱을 열고 운동을 시작해보세요`,
       schedule:{on:{weekday:d+1,hour:h,minute:m},allowWhileIdle:true},isExactNotification:false}});
