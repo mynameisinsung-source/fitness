@@ -140,7 +140,7 @@ function rtAddHtml(){
   const gs=['가슴','등','어깨','팔','복근','하체','기타'];
   const list=gs.map(gr=>{const a=all.filter(c=>(c.g||'기타')===gr).sort((x,y)=>(okEq(y.n,eq)-okEq(x.n,eq))||(TIER_N[tierOf(x.n)]??4)-(TIER_N[tierOf(y.n)]??4)||x.n.localeCompare(y.n,'ko'));return a.length?`<div class="mu" style="margin:12px 0 4px;font-weight:700">${gr}</div>`+a.map(c=>`<button class="item" data-a="rtpick" data-p="${esc(c.n)}">${thumb(c.n,'s')}<div class="sp"><b>${esc(c.n)}</b><div class="mu" style="font-size:12px">${EXI[c.n]?esc(EXI[c.n].tier+'티어 · '+EXI[c.n].diff+'급 · '):''}${esc(eqLabel(c.n)||'맨몸')}${okEq(c.n,eq)?'':' · 가진 기구로 어려워요'}${injOf(c.n,ST.pain)==='X'?' · 아픈 부위에 무리':''}</div></div>＋</button>`).join(''):''}).join('');
   return `<div class="h2">${DAYS[RTG]}요일에 운동 넣기</div><input id="rtq" data-i="rtq" value="${esc(RTQ)}" placeholder="운동 이름 검색" autocomplete="off" style="margin-top:10px">
-<div id="rtql">${list||'<div class="mu" style="padding:10px 0">맞는 운동이 없어요. 운동 탭의 \'+ 운동 추가\'로 새 운동을 만들 수 있어요.</div>'}</div>
+<div id="rtql">${list||'<div class="mu" style="padding:10px 0">맞는 운동이 없어요. 루틴 탭의 \'+ 운동 추가\'로 새 운동을 만들 수 있어요.</div>'}</div>
 <button class="btn ghost" data-a="shx">닫기</button>`;
 }
 function rtMut(f){const r=rtEdit();f(r.d[RTG],r);rtSave(r);render()}
@@ -158,7 +158,7 @@ function exList(){
   return (rec.length?sec(`${DAYS[VD]}요일 루틴 운동`)+rec.map(row).join(''):'')+(rest.length?sec('전체 운동')+rest.map(row).join(''):'');
 }
 function vEx(){
-  return `<div class="row" style="margin-bottom:10px"><div class="h1 sp" style="margin:0">운동</div><button class="btn sm" data-a="cnew">+ 운동 추가</button></div>
+  return `<div class="row" style="margin-bottom:10px"><div class="h1 sp" style="margin:0">루틴</div><button class="btn sm" data-a="cnew">+ 운동 추가</button></div>
 <input id="exq" data-i="exq" placeholder="운동 검색하기" value="${esc(EXQ)}" autocomplete="off">
 <div class="chips" style="margin-top:10px">${['전체',...groups()].map(g=>`<button class="chip ${g===EXG?'on':''}" data-a="exg" data-p="${g}">${g}</button>`).join('')}</div>
 <div id="exl">${exList()}</div>`;
@@ -202,7 +202,7 @@ function curOf(e){
 function startSession(g){
   if(SS&&!SS.fin){go('sess');return}
   const date=today(),names=planNames(g);
-  if(!names.length){toast('이 날은 쉬는 날이에요. 운동 탭에서 운동을 추가해보세요');return}
+  if(!names.length){toast('이 날은 쉬는 날이에요. 루틴 탭에서 운동을 추가해보세요');return}
   SS={date,start:Date.now(),idx:0,f:dayTitle(g),ex:names.map(n=>mkEx(n,date,g)),rest:{run:false,left:0,endAt:0}};SS.rest.left=curRest();
   saveSS();go('sess');
 }

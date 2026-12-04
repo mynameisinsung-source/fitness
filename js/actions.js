@@ -2,7 +2,7 @@
 migrate();buildCat(); // 옛 이름 기록 정리 (모든 파일을 불러온 뒤라 동기화 표시도 같이 돼요)
 /* ===== 렌더 ===== */
 const V={rted:vRted,prof:vProf,welcome:vWelcome,weight:vWeight,terms:vTerms,home:vHome,ex:vEx,log:vLog,rv:vRv,my:vMy,detail:vDetail,sess:vSess,sub:vSub,review:vReview,env:vEnv,alarm:vAlarm,rir:vRir};
-$('#tb nav').innerHTML=[['home','홈'],['ex','운동'],['log','기록'],['rv','리뷰'],['my','MY']].map(t=>`<button data-a="tab" data-p="${t[0]}">${ic(t[0])}${t[1]}</button>`).join('');
+$('#tb nav').innerHTML=[['home','홈'],['ex','루틴'],['log','기록'],['rv','리뷰'],['my','MY']].map(t=>`<button data-a="tab" data-p="${t[0]}">${ic(t[0])}${t[1]}</button>`).join('');
 function render(){
   if(!onboarded()&&!AUTH&&cur().v!=='terms'&&cur().v!=='welcome')stack=[{v:'welcome',p:{}}];
   else if(!ST.prof&&!AUTHSYNC&&!(SS&&!SS.fin)&&!['terms','welcome','prof'].includes(cur().v))stack=[{v:'prof',p:{}}];
