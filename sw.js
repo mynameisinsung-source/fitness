@@ -5,6 +5,19 @@ const CACHE = 'workout-' + VERSION;
 const ASSETS = [
   './',
   'index.html',
+  'css/app.css',
+  'data/body.js',
+  'data/exercises.js',
+  'js/legacy.js',
+  'js/core.js',
+  'js/catalog.js',
+  'js/figures.js',
+  'js/views-main.js',
+  'js/views-my.js',
+  'js/wger.js',
+  'js/notify.js',
+  'js/sync.js',
+  'js/actions.js',
   'manifest.webmanifest',
   'vendor/jszip.min.js',
   'vendor/firebase-web.js',
@@ -128,6 +141,15 @@ self.addEventListener('fetch', e => {
       fetch(req)
         .then(res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put('index.html', copy)); return res; })
         .catch(() => caches.match('index.html'))
+    );
+    return;
+  }
+  // 앱 코드(css/, js/, data/*.js)도 네트워크 우선: 새 index.html이 옛 코드와 섞이지 않게
+  if (/\/(css|js)\/|\/data\/[^/]+\.js$/.test(url.pathname)) {
+    e.respondWith(
+      fetch(req)
+        .then(res => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); } return res; })
+        .catch(() => caches.match(req))
     );
     return;
   }
