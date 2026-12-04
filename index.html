@@ -275,9 +275,11 @@ const num=x=>{const v=parseFloat(x);return isNaN(v)?0:v};
 const r2=v=>String(Math.round(v*100)/100);
 const ld=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}};
 const sv=(k,v)=>{try{if(typeof syncStamp==='function')syncStamp(k,v);localStorage.setItem(k,JSON.stringify(v));if(typeof syncSoon==='function')syncSoon(k);return true}catch(e){toast('저장에 실패했어요. 백업으로 파일을 보관해두세요');return false}};
+/* 위험한 버튼은 두 번 눌러야 실행돼요: 처음엔 글자만 바꾸고 false */
+const armed=(b,t)=>b.dataset.arm==='1'||(b.dataset.arm='1',b.textContent=t,false);
 let tT=0;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('show'),2000)}
-const APP_VERSION='2.13.0';
+const APP_VERSION='2.13.1';
 const K_KEY='gemini-api-key';
 const K_THEME='workout-theme';
 const ps=p=>document.documentElement.dataset.theme==='light'?p.replace('pose/','pose-light/'):p;
@@ -306,14 +308,9 @@ const saveSS=()=>sv(K_SS,SS);
 const saveST=()=>sv(K_ST,ST);
 
 /* ===== 운동 카탈로그 ===== */
+/* 운동별 기구. 사전(EXD)·LIBX에 있는 운동은 거기서 채워요. 여기엔 예전 루틴에만 있는 이름만 남겨요 */
 const EQR={
-'인클라인 덤벨 레터럴 레이즈':'덤벨+벤치','인클라인 스미스 머신 벤치프레스':'스미스 머신','스미스 머신 숄더프레스':'스미스 머신',
-'덤벨 리어델트 플라이':'덤벨','라잉 레그 레이즈':'','풀업':'풀업 바','랫풀다운':'케이블','스미스머신 바벨로우':'스미스 머신',
-'케이블 풀오버':'케이블','인클라인 덤벨컬':'덤벨+벤치','해머컬':'덤벨','벤치프레스(스미스)':'스미스 머신','인클라인 덤벨 프레스':'덤벨+벤치',
-'덤벨 플라이 또는 케이블 플라이':'덤벨+벤치|케이블','JM 프레스':'바벨+벤치|스미스 머신','오버헤드 케이블 삼두 익스텐션':'케이블',
-'시티드 덤벨 또는 스미스 숄더프레스':'덤벨+벤치|스미스 머신','덤벨 레터럴 레이즈':'덤벨','바벨 로우':'바벨','체스트 서포티드 덤벨 로우':'덤벨+벤치',
-'케이블 로우':'케이블','리어델트 플라이':'덤벨','리어델트 플라이 또는 페이스 풀':'덤벨|케이블|밴드','페이스 풀':'케이블|밴드',
-'JM 프레스 또는 케이블 푸시다운':'바벨+벤치|스미스 머신|케이블','밴드 풀어파트':'밴드','케이블 푸시다운':'케이블'};
+'덤벨 리어델트 플라이':'덤벨','스미스머신 바벨로우':'스미스 머신','벤치프레스(스미스)':'스미스 머신','덤벨 플라이 또는 케이블 플라이':'덤벨+벤치|케이블','시티드 덤벨 또는 스미스 숄더프레스':'덤벨+벤치|스미스 머신','리어델트 플라이 또는 페이스 풀':'덤벨|케이블|밴드','JM 프레스 또는 케이블 푸시다운':'바벨+벤치|스미스 머신|케이블'};
 /* 기본 루틴 템플릿용으로 더한 운동 [이름, 기구, 세트, 추천 세트, 주 자극, 보조 자극, 그림 id] */
 const LIBX=[
 ['바벨 백 스쿼트','바벨',3,'3세트 × 6~10회 · RIR 2',['quads','glutes'],['adductors','hamstrings','lower-back']],
@@ -847,23 +844,13 @@ function figSide(pri,sec2){
   return `<svg viewBox="${legs?'-40 0 1080 2000':'-60 180 1120 980'}" aria-hidden="true">${g}</svg>`;
 }
 const thumb=(n,c)=>{const id=EXMAP[n],im=id&&EXIMG[id];if(im)return `<img class="th ${c||''}" src="${ps(im[1])}" alt="">`;const m=musOf(n);return `<div class="th fg ${c||''}">${figSide(m[0],m[1])}</div>`};
-const MG={'chest':'가슴','front-deltoids':'어깨','back-deltoids':'어깨','biceps':'팔','triceps':'팔','forearm':'팔','abs':'복근','obliques':'복근','trapezius':'등','upper-back':'등','lower-back':'등','glutes':'하체','quads':'하체','hamstrings':'하체','adductors':'하체','calves':'하체'};
-/* 운동별 자극 부위: [주 자극, 보조] */
+/* 근육 이름표 */
 const MUSL=[['chest','가슴'],['front-deltoids','어깨(앞·옆)'],['back-deltoids','어깨(뒤)'],['trapezius','승모근'],['upper-back','등(광배)'],['lower-back','허리'],['biceps','이두'],['triceps','삼두'],['forearm','전완'],['abs','복근'],['obliques','옆구리'],['glutes','엉덩이'],['quads','허벅지 앞'],['hamstrings','허벅지 뒤'],['adductors','허벅지 안쪽'],['calves','종아리']];
+/* 예전 루틴에만 있는 운동의 자극 부위: [주 자극, 보조]. 나머지는 사전(EXD)에서 와요 */
 const MUS={
-'인클라인 덤벨 레터럴 레이즈':[['front-deltoids','back-deltoids'],['trapezius']],'덤벨 레터럴 레이즈':[['front-deltoids','back-deltoids'],['trapezius']],
-'인클라인 스미스 머신 벤치프레스':[['chest','front-deltoids'],['triceps']],'벤치프레스(스미스)':[['chest'],['front-deltoids','triceps']],
-'인클라인 덤벨 프레스':[['chest','front-deltoids'],['triceps']],'덤벨 플라이 또는 케이블 플라이':[['chest'],['front-deltoids']],
-'스미스 머신 숄더프레스':[['front-deltoids'],['triceps','trapezius']],'시티드 덤벨 또는 스미스 숄더프레스':[['front-deltoids'],['triceps','trapezius']],
-'덤벨 리어델트 플라이':[['back-deltoids'],['trapezius','upper-back']],'리어델트 플라이':[['back-deltoids'],['trapezius','upper-back']],
-'리어델트 플라이 또는 페이스 풀':[['back-deltoids'],['trapezius','upper-back']],'페이스 풀':[['back-deltoids','trapezius'],['upper-back']],
-'밴드 풀어파트':[['back-deltoids'],['trapezius','upper-back']],'라잉 레그 레이즈':[['abs'],['obliques']],
-'풀업':[['upper-back'],['biceps','back-deltoids','forearm']],'랫풀다운':[['upper-back'],['biceps','back-deltoids']],
-'스미스머신 바벨로우':[['upper-back','trapezius'],['back-deltoids','biceps','lower-back']],'바벨 로우':[['upper-back','trapezius'],['back-deltoids','biceps','lower-back']],
-'체스트 서포티드 덤벨 로우':[['upper-back','trapezius'],['back-deltoids','biceps']],'케이블 로우':[['upper-back','trapezius'],['biceps','back-deltoids']],
-'케이블 풀오버':[['upper-back'],['chest','triceps']],'인클라인 덤벨컬':[['biceps'],['forearm']],'해머컬':[['biceps','forearm'],[]],
-'JM 프레스':[['triceps'],['chest']],'오버헤드 케이블 삼두 익스텐션':[['triceps'],[]],'JM 프레스 또는 케이블 푸시다운':[['triceps'],[]],'케이블 푸시다운':[['triceps'],['forearm']]};
+'벤치프레스(스미스)':[['chest'],['front-deltoids','triceps']],'덤벨 플라이 또는 케이블 플라이':[['chest'],['front-deltoids']],'시티드 덤벨 또는 스미스 숄더프레스':[['front-deltoids'],['triceps','trapezius']],'덤벨 리어델트 플라이':[['back-deltoids'],['trapezius','upper-back']],'리어델트 플라이 또는 페이스 풀':[['back-deltoids'],['trapezius','upper-back']],'스미스머신 바벨로우':[['upper-back','trapezius'],['back-deltoids','biceps','lower-back']],'JM 프레스 또는 케이블 푸시다운':[['triceps'],[]]};
 const GMUS={'가슴':['chest'],'등':['upper-back'],'어깨':['front-deltoids','back-deltoids'],'팔':['biceps','triceps'],'복근':['abs'],'하체':['quads','glutes','hamstrings']};
+const musL=ms=>ms.map(m=>(MUSL.find(x=>x[0]===m)||[0,m])[1]).join(' · ');
 function musOf(n){
   const c=CAT[n];
   if(c&&c.mus&&(c.mus[0].length||c.mus[1].length))return c.mus;
@@ -879,11 +866,6 @@ function figM(pri,sec2,cls){
 function fig(names){
   const pri=new Set(),sec2=new Set();names.forEach(n=>{const m=musOf(n);m[0].forEach(x=>pri.add(x));m[1].forEach(x=>sec2.add(x))});
   return figM([...pri],[...sec2].filter(x=>!pri.has(x)),'fig');
-}
-function figOld(gs){
-  gs=new Set(gs);
-  const draw=arr=>arr.map(([m,pts])=>pts.map(p=>`<polygon points="${p}" fill="${gs.has(MG[m])?'var(--mc)':'var(--bd)'}" stroke="var(--sf)" stroke-width="6" stroke-linejoin="round"/>`).join('')).join('');
-  return `<svg class="fig" viewBox="0 0 2100 2000" role="img" aria-label="앞면과 뒷면 운동 부위"><g>${draw(BODY.f)}</g><g transform="translate(1100 0)">${draw(BODY.b)}</g></svg>`;
 }
 function spark(vals){
   if(!vals.length)return '';
@@ -1067,7 +1049,7 @@ function vDetail(p){
   if(lg)why.push('지난 기록 기준: '+suggest(lg).t);else why.push('아직 기록이 없어요. 첫 기록의 중량을 기준으로 다음 목표를 제안해드려요.');
   return hdr(n)+
 `<div class="card">${figM(musOf(n)[0],musOf(n)[1],'bigfig')}<div class="lg"><span><i style="background:var(--mc)"></i>주 자극</span><span><i style="background:rgba(255,90,95,.42)"></i>보조 자극</span></div>
-<div class="mu" style="text-align:center;margin-top:4px">${esc(musOf(n)[0].map(m=>(MUSL.find(x=>x[0]===m)||[0,m])[1]).join(' · ')||'자극 부위 정보 없음')}</div></div>
+<div class="mu" style="text-align:center;margin-top:4px">${esc(musL(musOf(n)[0])||'자극 부위 정보 없음')}</div></div>
 <div class="card">${im.length?`<div class="photos"><figure><button class="zoom" data-a="lb" data-p="${esc(n)}" aria-label="${esc(n)} 동작 크게 보기"><img class="th l" src="${ps(im[0])}" alt="${esc(n)} 시작 자세"></button><figcaption>시작 자세</figcaption></figure><figure><button class="zoom" data-a="lb" data-p="${esc(n)}" aria-label="${esc(n)} 동작 크게 보기"><img class="th l" src="${ps(im[1])}" alt="${esc(n)} 끝 자세"><span class="pl">${ic('play')}</span></button><figcaption>끝 자세 · 눌러서 동작 보기</figcaption></figure></div>`:''}
 <div style="margin-top:10px"><span class="tag">${esc(c.p||c.g||'기타')}</span><span class="tag b">${esc(eqLabel(n)||'기구 없음')}</span></div>
 ${im.length?'<div class="mu" style="margin-top:6px">동작 그림: Everkinetic (CC BY-SA 4.0)을 앱 스타일로 다시 칠했어요. 빨간 부분이 자극 부위예요.</div>':''}</div>
@@ -1514,7 +1496,7 @@ function lbHtml(){
   return `<div class="lbh"><b class="sp" style="font-size:17px">${esc(n)}</b><button class="ib" data-a="lbx" aria-label="닫기"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div class="lbv ${cls}" style="--spd:${LB.slow?'4.2s':'2.6s'}"><img class="a" src="${ps(im[0])}" alt="${esc(n)} 시작 자세"><img class="b" src="${ps(im[1])}" alt="${esc(n)} 끝 자세"></div>
 <div class="lbc"><button class="chip ${LB.mode==='a'?'on':''}" data-a="lbm" data-p="a">${LB.mode==='a'&&!LB.pause?'❚❚ 일시정지':'▶ 재생'}</button><button class="chip ${LB.slow?'on':''}" data-a="lbs">느리게</button><button class="chip ${LB.mode==='0'?'on':''}" data-a="lbm" data-p="0">시작 자세</button><button class="chip ${LB.mode==='1'?'on':''}" data-a="lbm" data-p="1">끝 자세</button></div>
-<div class="lbm">${figM(m[0],m[1])}<div class="sp"><div class="mu">주 자극</div><b>${esc(m[0].map(x=>(MUSL.find(y=>y[0]===x)||[0,x])[1]).join(' · ')||'-')}</b>${m[1].length?`<div class="mu" style="margin-top:4px">보조: ${esc(m[1].map(x=>(MUSL.find(y=>y[0]===x)||[0,x])[1]).join(' · '))}</div>`:''}</div></div>`;
+<div class="lbm">${figM(m[0],m[1])}<div class="sp"><div class="mu">주 자극</div><b>${esc(musL(m[0])||'-')}</b>${m[1].length?`<div class="mu" style="margin-top:4px">보조: ${esc(musL(m[1]))}</div>`:''}</div></div>`;
 }
 function lbOpen(n){
   if(!EXIMG[EXMAP[n]])return;
@@ -1776,6 +1758,8 @@ const K_WT='workout-weights-v1';
 let WT=ld(K_WT,{}); // { 'YYYY-MM-DD': {kg, u} } — kg가 null이면 지운 기록
 let DEL=ld(K_DEL,{});
 let SYNC=Object.assign({at:0,email:'',err:''},ld(K_SYNC,{}));
+const syncSave=()=>{try{localStorage.setItem(K_SYNC,JSON.stringify(SYNC))}catch(e){}};
+const signedOut=()=>{AUTH=null;SYNC={at:0,email:'',err:''};syncSave()};
 if(SYNC.email)AUTHSYNC=true; // 로그인한 적 있는 기기: 계정 확인이 끝날 때까지 첫 실행 질문을 미뤄요
 let AUTH=null,SYNCING=false,SYNC_AGAIN=false,syncT=0;
 /* 로그인·저장소 어댑터: 안드로이드 앱은 네이티브 플러그인, PC(웹)는 vendor/firebase-web.js */
@@ -1933,7 +1917,7 @@ async function syncNow(manual){
     if(!/UNAVAILABLE|offline|network/i.test(msg))reportErr('sync',e);
     if(manual)toast('동기화하지 못했어요');
   }
-  try{localStorage.setItem(K_SYNC,JSON.stringify(SYNC))}catch(e){}
+  syncSave();
   SYNCING=false;
   if(['my','home','log','rv','prof'].includes(cur().v)&&$('#sheet').hidden&&!document.activeElement.matches('input,textarea,select'))render();
   if(SYNC_AGAIN){SYNC_AGAIN=false;syncNow()}
@@ -1955,7 +1939,7 @@ async function signOut(){
   const P=FB();if(!P)return;
   try{await syncNow()}catch(e){}
   try{await P.signOut()}catch(e){}
-  AUTH=null;SYNC={at:0,email:'',err:''};try{localStorage.setItem(K_SYNC,JSON.stringify(SYNC))}catch(e){}
+  signedOut();
   render();toast('로그아웃했어요. 이 기기의 기록은 그대로 남아 있어요');
 }
 async function initAuth(){
@@ -2032,13 +2016,13 @@ rted:p=>go('rted',{g:+p}),
 rtg:p=>{RTG=+p;render()},
 rtmv:p=>{const [i,dl]=p.split('|').map(Number);rtMut(d=>{const j=i+dl;if(j<0||j>=d.i.length)return;const t=d.i[i];d.i[i]=d.i[j];d.i[j]=t})},
 rtdel:p=>{const n=rtDay(RTG).i[+p];rtMut(d=>{d.i.splice(+p,1)});toast(n+' 뺐어요')},
-rtrest:(p,b)=>{if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='한 번 더 누르면 쉬는 날로';return}rtMut(d=>{d.i=[];d.f=''});toast(DAYS[RTG]+'요일을 쉬는 날로 바꿨어요')},
+rtrest:(p,b)=>{if(!armed(b,'한 번 더 누르면 쉬는 날로'))return;rtMut(d=>{d.i=[];d.f=''});toast(DAYS[RTG]+'요일을 쉬는 날로 바꿨어요')},
 rtadd:()=>{RTQ='';openSheet(rtAddHtml())},
 rtpick:p=>{rtMut(d=>{if(!d.i.includes(p))d.i.push(p);if(!d.f)d.f=DAYS[RTG]+'요일 운동'});openSheet(rtAddHtml());toast(p+' 넣었어요')},
-rtauto:(p,b)=>{if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='한 번 더 누르면 바꿔요';return}
+rtauto:(p,b)=>{if(!armed(b,'한 번 더 누르면 바꿔요'))return;
   if(logsLegacy())rtSave(rtTemplate());else{ST.rt=null;saveST();buildCat();planNotifSync()}
   render();toast('내 정보에 맞는 기본 루틴으로 바꿨어요')},
-rtold:(p,b)=>{if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='한 번 더 누르면 되돌려요';return}ST.rt=null;saveST();buildCat();planNotifSync();render();toast('예전 루틴으로 되돌렸어요')},
+rtold:(p,b)=>{if(!armed(b,'한 번 더 누르면 되돌려요'))return;ST.rt=null;saveST();buildCat();planNotifSync();render();toast('예전 루틴으로 되돌렸어요')},
 start:p=>startSession(+p),
 resume:()=>{if(SS&&SS.fin)go('review');else go('sess')},
 exg:p=>{EXG=p;render()},
@@ -2126,7 +2110,7 @@ sqok:()=>{try{localStorage.setItem(K_CONSENT,'2')}catch(e){}openSheet(sqHtml());
 lgm:p=>{LG={mode:p,off:0};render()},
 lgo:p=>{LG.off=Math.min(0,LG.off+ +p);render()},
 rm:(p,b)=>{
-  if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='삭제?';toast('한 번 더 누르면 삭제돼요');return}
+  if(!armed(b,'삭제?')){toast('한 번 더 누르면 삭제돼요');return}
   const ids=p.split(',');logs=logs.filter(l=>!ids.includes(String(l.id)));sv(K_LOG,logs);render();
 },
 madd:()=>{MS={date:today(),ex:'',sets:[{w:'',r:'',rir:''}],note:''};openSheet(manualHtml())},
@@ -2177,15 +2161,15 @@ welgoogle:()=>{if(AUTH&&cur().p.pv){pfInit();stack[stack.length-1]={v:'prof',p:{
 welguest:()=>{if(cur().p.pv){pfInit();stack[stack.length-1]={v:'prof',p:{re:1}};render();toTop();return}setOnboarded();stack=[{v:'home',p:{}}];render();toast('게스트로 시작했어요. 기록은 이 기기에 저장돼요')},
 welterms:()=>{if(cur().p.pv){go('terms');return}stack=[{v:'welcome',p:{}},{v:'terms',p:{}}];render();toTop()},
 wtsave:()=>{const v=num($('#wtin').value);if(!(v>20&&v<400)){toast('몸무게를 확인해주세요');return}WT[today()]={kg:Math.round(v*10)/10,u:Date.now()};sv(K_WT,WT);ST.weight=String(Math.round(v*10)/10);saveST();render();toast('저장했어요')},
-wtdel:(p,b)=>{if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='삭제?';return}WT[p]={kg:null,u:Date.now()};sv(K_WT,WT);const l=wtList();if(l.length){ST.weight=String(l[l.length-1].kg);saveST()}render()},
+wtdel:(p,b)=>{if(!armed(b,'삭제?'))return;WT[p]={kg:null,u:Date.now()};sv(K_WT,WT);const l=wtList();if(l.length){ST.weight=String(l[l.length-1].kg);saveST()}render()},
 wtr:p=>{WTR=p;render()},
 consenton:()=>{try{localStorage.setItem(K_CONSENT,'2')}catch(e){}closeSheet();ACT.ask()},
 consentoff:()=>{try{localStorage.removeItem(K_CONSENT)}catch(e){}render();toast('동의를 철회했어요. 다음 질문 때 다시 물어볼게요')},
 termsgo:()=>{closeSheet();go('terms')},
 gwipe:async(p,b)=>{
-  if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='한 번 더 누르면 클라우드 기록 삭제';return}
+  if(!armed(b,'한 번 더 누르면 클라우드 기록 삭제'))return;
   const P=FB();if(!P||!AUTH||!P.del)return;
-  try{await wipeCloud(P,AUTH.uid);await P.signOut().catch(()=>{});AUTH=null;SYNC={at:0,email:'',err:''};try{localStorage.setItem(K_SYNC,JSON.stringify(SYNC))}catch(e){}
+  try{await wipeCloud(P,AUTH.uid);await P.signOut().catch(()=>{});signedOut();
     render();toast('클라우드 기록을 지우고 로그아웃했어요. 이 기기의 기록은 남아 있어요')}
   catch(e){toast('삭제하지 못했어요: '+String(e&&e.message||e).slice(0,60))}
 },
@@ -2195,7 +2179,7 @@ gdelacct:()=>{if(!AUTH)return;openSheet(`<div class="h2">계정을 삭제할까�
 gdelgo:async(p,b)=>{
   const P=FB();if(!P||!AUTH||!P.deleteAccount){toast('계정 삭제 기능을 불러오지 못했어요. 인터넷 연결을 확인해주세요');return}
   b.disabled=true;b.textContent='삭제하는 중…';
-  try{await wipeCloud(P,AUTH.uid);await P.deleteAccount(AUTH.uid);await P.signOut().catch(()=>{});AUTH=null;SYNC={at:0,email:'',err:''};try{localStorage.setItem(K_SYNC,JSON.stringify(SYNC))}catch(e){}
+  try{await wipeCloud(P,AUTH.uid);await P.deleteAccount(AUTH.uid);await P.signOut().catch(()=>{});signedOut();
     closeSheet();render();toast('계정과 클라우드 기록을 삭제했어요. 이용해주셔서 고마워요')}
   catch(e){b.disabled=false;b.textContent='계정과 클라우드 기록 삭제';const m=String(e&&(e.code||e.message)||e);
     toast(/cancel|popup-closed/i.test(m)?'삭제를 취소했어요':'삭제하지 못했어요: '+m.slice(0,60))}
@@ -2212,7 +2196,7 @@ ceq:p=>{const l=CE.eq?CE.eq.split('+'):[];const i=l.indexOf(p);if(i<0)l.push(p);
 ced:p=>{const d=+p,i=CE.days.indexOf(d);if(i<0)CE.days.push(d);else CE.days.splice(i,1);openSheet(ceHtml())},
 cesave:()=>ceSave(),
 ceai:()=>ceAi(),ceaigo:()=>{try{localStorage.setItem(K_CONSENT,'2')}catch(e){}openSheet(ceHtml());ceAi()},
-cdel:(p,b)=>{if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='한 번 더 누르면 삭제';return}ST.custom=(ST.custom||[]).filter(c=>c.n!==p);if(ST.rt&&ST.rt.d)Object.values(ST.rt.d).forEach(x=>{x.i=x.i.filter(v=>v!==p)});saveST();buildCat();back();toast('운동을 삭제했어요. 지난 기록은 남아 있어요')},gsync:()=>syncNow(true),gsignout:()=>signOut(),
+cdel:(p,b)=>{if(!armed(b,'한 번 더 누르면 삭제'))return;ST.custom=(ST.custom||[]).filter(c=>c.n!==p);if(ST.rt&&ST.rt.d)Object.values(ST.rt.d).forEach(x=>{x.i=x.i.filter(v=>v!==p)});saveST();buildCat();back();toast('운동을 삭제했어요. 지난 기록은 남아 있어요')},gsync:()=>syncNow(true),gsignout:()=>signOut(),
 shx:()=>closeSheet(),
 bkdo:async()=>{
   closeSheet();
