@@ -277,7 +277,7 @@ const ld=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?
 const sv=(k,v)=>{try{if(typeof syncStamp==='function')syncStamp(k,v);localStorage.setItem(k,JSON.stringify(v));if(typeof syncSoon==='function')syncSoon(k);return true}catch(e){toast('저장에 실패했어요. 백업으로 파일을 보관해두세요');return false}};
 let tT=0;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('show'),2000)}
-const APP_VERSION='2.11.0';
+const APP_VERSION='2.12.0';
 const K_KEY='gemini-api-key';
 const K_THEME='workout-theme';
 const ps=p=>document.documentElement.dataset.theme==='light'?p.replace('pose/','pose-light/'):p;
@@ -520,38 +520,66 @@ function prevOn(n,date){const ds=[...new Set(logs.filter(l=>l.ex===n&&l.date<dat
 function lastLog(n){const ds=[...new Set(logs.filter(l=>l.ex===n).map(l=>l.date))].sort();return ds.length?exOn(n,ds[ds.length-1]):null}
 const dayEx=date=>[...new Set(logs.filter(l=>l.date===date).map(l=>l.ex))].map(n=>exOn(n,date));
 const rirList=ss=>ss.map(s=>s.rir).filter(v=>v!==''&&v!=null&&!isNaN(parseFloat(v))).map(parseFloat);
+/* ===== 리뷰 규칙 (근거는 리뷰 화면 맨 아래 '분석 기준과 근거'에 있어요) =====
+   - 증량: 목표 반복 범위의 위쪽을 모든 세트에서 채우면 2~10% 증량 (ACSM 2009, 더블 프로그레션)
+   - 강도: 선호 강도(ST.intensity)의 목표 RIR 기준. 근비대는 한계에 가까울수록 조금 유리, 근력은 RIR 범위가 넓어도 비슷 (Robinson 2024)
+   - 휴식: 60초보다 짧으면 근비대에 불리, 90초 넘으면 차이가 작음 (Singer 2024). 길게 쉬는 건 문제 삼지 않아요
+   - 주간 세트: 부위별 경력에 따른 권장 범위 (ROUTINE_RULES.sets, Schoenfeld 2017 · ACSM 2026) */
+const rxOf=n=>{const k=exKind(n);return{k,reps:ROUTINE_RULES.reps[k],rir:ROUTINE_RULES.rir[ST.intensity]||ROUTINE_RULES.rir['보통'],rest:ROUTINE_RULES.rest[k]}};
+const rirTxt=r=>r[0]===r[1]?'RIR '+r[0]:`RIR ${r[0]}~${r[1]}`;
+/* 증량 폭: 상체 약 2.5%, 하체 약 5% (ACSM 2009의 2~10% 안에서 작게), 원판·덤벨 단위로 맞추고 최소 한 단위 */
+const stepOf=n=>isDb(n)?2:2.5;
+const incOf=(n,w)=>{const st=stepOf(n),p=grp(n)==='하체'?0.05:0.025;return Math.max(st,Math.round(w*p/st)*st)};
 function suggest(e){
-  const rirs=rirList(e.sets),w=maxW(e.sets),inc=isDb(e.ex)?2:2.5;
-  if(!rirs.length)return{t:'RIR을 함께 기록하면 증량 시점을 더 정확히 판단할 수 있어요.',w};
-  const mn=Math.min(...rirs);
-  if(mn===0)return{t:`같은 중량(${r2(w)}kg)을 유지하고, 1~2회 남기고 세트를 끝내보세요.`,w};
-  if(mn>=3)return{t:`모든 세트에 여유가 있었어요. 증량을 고려해보세요 (${r2(w)}kg → ${r2(w+inc)}kg).`,w:w+inc,up:true};
-  return{t:'적정 강도예요. 같은 중량에서 횟수를 1회 먼저 늘려보세요.',w};
+  const x=rxOf(e.ex),[lo,hi]=x.reps,w=maxW(e.sets);
+  const ws=e.sets.filter(s=>num(s.w)===w&&num(s.r)>0);
+  if(!ws.length)return{t:'세트의 횟수를 함께 기록하면 다음 목표를 제안해드려요.',w};
+  const minR=Math.min(...ws.map(s=>num(s.r))),rs=rirList(ws),mr=rs.length?Math.min(...rs):null;
+  const tip=rs.length?'':' RIR(한계까지 남은 횟수)도 기록하면 더 정확해져요.';
+  if(!w){
+    if(minR>hi)return{t:`모든 세트를 ${hi}회 넘게 했어요. 더 어려운 동작으로 바꾸거나 무게를 더해보세요.`+tip,w};
+    return{t:`세트마다 1~2회씩 늘려 ${hi}회까지 채워보세요 (지금 최소 ${minR}회).`+tip,w};
+  }
+  const inc=incOf(e.ex,w);
+  const big=inc/w>0.1?` 한 번에 ${Math.round(inc/w*100)}% 무거워져서 횟수가 꽤 줄 수 있어요.`:'';
+  if(minR>=hi&&(mr==null||mr>=x.rir[0]))return{t:`모든 세트를 ${hi}회 이상 해냈어요. 다음엔 ${r2(w)}kg → ${r2(w+inc)}kg으로 올리고 ${lo}회부터 다시 늘려보세요.`+big+tip,w:w+inc,up:true};
+  if(minR>=hi)return{t:`횟수는 채웠지만 한계까지 갔어요(RIR ${mr}). 같은 ${r2(w)}kg에서 ${rirTxt(x.rir)} 남기고 ${hi}회를 해내면 올려보세요.`,w};
+  if(mr!=null&&minR>=lo&&mr>=x.rir[1]+2)return{t:`목표 강도(${rirTxt(x.rir)})보다 여유가 많았어요(최소 RIR ${mr}). ${r2(w)}kg → ${r2(w+inc)}kg으로 올려보세요.`,w:w+inc,up:true};
+  if(minR<lo-2){const dn=Math.max(0,w-incOf(e.ex,w));return{t:`목표 범위(${lo}~${hi}회)보다 횟수가 많이 적었어요. ${r2(w)}kg → ${r2(dn)}kg으로 낮춰 ${lo}회 이상 채워보세요.`+tip,w:dn}}
+  if(minR<lo)return{t:`같은 ${r2(w)}kg에서 모든 세트 ${lo}회 이상을 먼저 목표로 해보세요 (목표 ${lo}~${hi}회).`+tip,w};
+  return{t:`목표 범위(${lo}~${hi}회) 안이에요. 같은 ${r2(w)}kg에서 세트마다 1회씩 늘려 ${hi}회를 채우면 올려보세요.`+(mr!=null&&mr<x.rir[0]?` 마지막 세트는 ${rirTxt(x.rir)} 정도 남기세요.`:'')+tip,w};
 }
 /* 세트 완료 시각(t)으로 세트 사이 시간과 강도 변화를 봐요 */
 const gaps=ss=>{const g=[];for(let i=1;i<ss.length;i++){if(ss[i].t&&ss[i-1].t){const d=(ss[i].t-ss[i-1].t)/1000;if(d>5&&d<900)g.push(d)}}return g};
 const fmtSec=s=>{s=Math.round(s);return s>=60?Math.floor(s/60)+'분'+(s%60?' '+(s%60)+'초':''):s+'초'};
 function timeFeedback(e,good,warn){
   const g=gaps(e.sets);if(!g.length)return null;
-  const avg=g.reduce((a,b)=>a+b,0)/g.length,plan=restFor(e.ex);
+  const avg=g.reduce((a,b)=>a+b,0)/g.length,x=rxOf(e.ex);
   /* 세트 완료 간격 = 세트 수행 시간(약 40초) + 휴식 */
   const rest=Math.max(0,avg-40);
   const f=e.sets[0],l=e.sets[e.sets.length-1],sameW=num(f.w)===num(l.w);
   const drop=num(f.r)>0?(num(f.r)-num(l.r))/num(f.r):0;
   const rf=parseFloat(f.rir),rl=parseFloat(l.rir),rirDrop=!isNaN(rf)&&!isNaN(rl)?rf-rl:0;
+  const short=rest<x.rest[0]*0.75;
   if(sameW&&drop>=0.3){
-    if(rest<plan*0.8)warn.push(`${e.ex}: 같은 중량에서 횟수가 ${num(f.r)}회 → ${num(l.r)}회로 크게 줄었어요. 세트 사이 휴식(평균 약 ${fmtSec(rest)})이 계획(${fmtSec(plan)})보다 짧았으니 조금 더 쉬어보세요.`);
-    else warn.push(`${e.ex}: 같은 중량에서 횟수가 ${num(f.r)}회 → ${num(l.r)}회로 크게 줄었어요. 마지막 세트로 갈수록 지쳤으니 중량을 조금 낮추거나 세트 수를 줄여보세요.`);
-  }else if(sameW&&e.sets.length>=3&&drop<=0.1&&(isNaN(rl)||rl>=1))good.push(`${e.ex}: 마지막 세트까지 횟수를 유지했어요 (세트 사이 평균 ${fmtSec(avg)}).`);
-  if(rirDrop>=2)warn.push(`${e.ex}: RIR이 첫 세트 ${f.rir}에서 마지막 세트 ${l.rir}까지 빠르게 떨어졌어요. 초반 세트에서 힘을 조금 아끼거나 세트 사이를 더 쉬어보세요.`);
-  if(rest>plan*1.6&&avg>90)warn.push(`${e.ex}: 세트 사이 시간이 평균 ${fmtSec(avg)}로 계획한 휴식(${fmtSec(plan)})보다 꽤 길었어요. 휴식이 길면 근비대 자극이 줄 수 있어요.`);
+    if(short)warn.push(`${e.ex}: 같은 중량에서 횟수가 ${num(f.r)}회 → ${num(l.r)}회로 크게 줄었어요. 세트 사이 휴식(약 ${fmtSec(rest)})이 짧았어요. 이 운동은 ${fmtSec(x.rest[0])}~${fmtSec(x.rest[1])} 쉬어보세요.`);
+    else warn.push(`${e.ex}: 같은 중량에서 횟수가 ${num(f.r)}회 → ${num(l.r)}회로 크게 줄었어요. 충분히 쉬었는데도 줄었으니 첫 세트를 너무 한계까지 하지 않았는지 보고, 필요하면 중량을 조금 낮춰보세요.`);
+  }else if(sameW&&e.sets.length>=3&&drop<=0.1)good.push(`${e.ex}: 마지막 세트까지 횟수를 유지했어요 (세트 사이 평균 ${fmtSec(avg)}).`);
+  else if(short&&rest<60&&x.k!=='iso')warn.push(`${e.ex}: 세트 사이 휴식이 약 ${fmtSec(rest)}로 짧았어요. 1분보다 짧게 쉬면 근육 성장에 조금 불리해요. ${fmtSec(x.rest[0])} 이상 쉬어보세요.`);
+  if(rirDrop>=3)warn.push(`${e.ex}: RIR이 첫 세트 ${f.rir}에서 마지막 세트 ${l.rir}까지 빠르게 떨어졌어요. 첫 세트에서 힘을 조금 아끼거나 조금 더 쉬어보세요.`);
   return{avg,rest};
 }
+/* 최근 기록 흐름: 같은 운동의 날짜별 최고 예상 1RM(맨몸은 최고 횟수) */
+function trendOf(n,date){
+  const ds=[...new Set(logs.filter(l=>l.ex===n&&l.date<=date).map(l=>l.date))].sort().slice(-4);
+  return ds.map(d=>{const ss=exOn(n,d).sets,e=best1rm(ss);return e||Math.max(0,...ss.map(s=>num(s.r)))});
+}
+const weekSets=(date,g)=>{const wk=mondayOf(pd(date));return setsByGroup(logs.filter(l=>l.date>=dstr(wk)&&l.date<=date)).reduce((a,[k,v])=>k===g?v:a,0)};
 function analyze(date){
   const exs=dayEx(date),good=[],warn=[],sug=[];
   let full=0,noRir=false;
   exs.forEach(e=>{
-    const p=prevOn(e.ex,date),c=CAT[e.ex],mw=maxW(e.sets),v=vol(e.sets);
+    const p=prevOn(e.ex,date),c=CAT[e.ex],mw=maxW(e.sets),v=vol(e.sets),x=rxOf(e.ex);
     if(c&&e.sets.length>=c.sets)full++;
     if(c&&e.sets.length<c.sets)warn.push(`${e.ex}: 계획(${c.sets}세트)보다 ${e.sets.length}세트만 기록했어요.`);
     if(p){
@@ -560,13 +588,21 @@ function analyze(date){
       if(pb&&mw>pb.w)good.push(`🎉 ${e.ex}: 개인 최고 중량 경신 (${r2(pb.w)}kg → ${r2(mw)}kg)`);
       else if(pb&&pb.e&&be>pb.e+0.05)good.push(`🎉 ${e.ex}: 예상 1RM 개인 최고 경신 (${r1(pb.e)}kg → ${r1(be)}kg)`);
       else if(mw>pm)good.push(`${e.ex}: 최고 중량을 ${r2(pm)}kg에서 ${r2(mw)}kg으로 올렸어요.`);
-      else if(v>pv)good.push(`${e.ex}: 총 볼륨이 지난번보다 ${r2(v-pv)} 늘었어요.`);
-      else if(pv>0&&v<pv*0.9)warn.push(`${e.ex}: 총 볼륨이 지난번보다 ${r2(pv-v)} 줄었어요. 컨디션과 휴식을 확인해보세요.`);
+      else if(v>pv)good.push(`${e.ex}: 총 볼륨(중량×횟수)이 지난번보다 ${r2(v-pv)}kg 늘었어요.`);
+      else if(pv>0&&v<pv*0.9)warn.push(`${e.ex}: 총 볼륨(중량×횟수)이 지난번보다 ${r2(pv-v)}kg 줄었어요. 컨디션과 잠, 휴식을 확인해보세요.`);
+      /* 정체·하락: 최근 4번 기록의 흐름 */
+      const tr=trendOf(e.ex,date);
+      if(tr.length>=3&&tr[tr.length-1]<tr[tr.length-2]*0.97&&tr[tr.length-2]<tr[tr.length-3]*0.97)warn.push(`${e.ex}: 최근 두 번 연속 기록이 떨어졌어요. 피로가 쌓였을 수 있으니 이번 주는 세트를 절반쯤 줄여 가볍게 해보세요.`);
+      else if(tr.length===4&&tr[3]<=Math.max(tr[0],tr[1],tr[2]))warn.push(`${e.ex}: 최근 4번 동안 기록(예상 1RM)이 오르지 않았어요. 반복 범위를 바꾸거나, 주간 세트를 1~2개 늘리거나, 비슷한 다른 운동으로 바꿔보세요.`);
     }
     const rs=rirList(e.sets);
     if(!rs.length)noRir=true;
-    else if(Math.min(...rs)===0)warn.push(`${e.ex}: RIR 0 세트가 있었어요. 자세가 무너지지 않는 선에서 1~2회 남기고 끝내보세요.`);
-    else if(rs.every(x=>x>=1&&x<=2))good.push(`${e.ex}: RIR 1~2 범위로 적정 강도였어요.`);
+    else{
+      const mn=Math.min(...rs),mx=Math.max(...rs);
+      if(mn===0&&x.k==='big'&&x.rir[0]>=1)warn.push(`${e.ex}: 큰 복합 운동에서 한계(RIR 0)까지 간 세트가 있었어요. 한계까지 가도 근육 성장 이득은 작고 자세가 무너지기 쉬워요. ${rirTxt(x.rir)} 남기고 끝내보세요.`);
+      else if(mn>=x.rir[1]+2)warn.push(`${e.ex}: 모든 세트에 여유가 많았어요(최소 RIR ${mn}). 근육 성장은 한계에 가까울수록 유리해요. 목표는 ${rirTxt(x.rir)}이에요.`);
+      else if(mn>=x.rir[0]&&mx<=x.rir[1]+1)good.push(`${e.ex}: 목표 강도(${rirTxt(x.rir)}) 근처로 잘 조절했어요.`);
+    }
     const tf=timeFeedback(e,good,warn);if(tf)e.gap=tf.avg;
     sug.push(Object.assign({ex:e.ex},suggest(e)));
   });
@@ -574,12 +610,20 @@ function analyze(date){
   const wk=mondayOf(pd(date)),we=new Date(wk);we.setDate(we.getDate()+6);
   const wn=new Set(logs.filter(l=>l.date>=dstr(wk)&&l.date<=dstr(we)).map(l=>l.date)).size;
   if(wn>=3)good.push(`이번 주 ${wn}번째 운동이에요. 꾸준함이 보여요.`);
+  /* 부위별 주간 세트 (월요일부터 이 날까지) */
+  const sr=ROUTINE_RULES.sets[ST.exp]||ROUTINE_RULES.sets['1년 미만'],wd=(pd(date).getDay()+6)%7;
+  [...new Set(exs.map(e=>(CAT[e.ex]&&CAT[e.ex].g)||grp(e.ex)||'기타'))].filter(g=>g!=='기타'&&g!=='복근').forEach(g=>{
+    const n=weekSets(date,g);
+    if(n>=sr[0]&&n<=sr[1])good.push(`이번 주 ${g} ${n}세트로 권장 범위(${sr[0]}~${sr[1]}세트)에 들어왔어요.`);
+    else if(n>sr[1]*1.3)warn.push(`이번 주 ${g}만 ${n}세트를 했어요. 권장(${sr[0]}~${sr[1]}세트)보다 많아서 늘린 만큼 효과가 커지지는 않아요. 회복이 더딘지 살펴보세요.`);
+    else if(n<sr[0]&&wd>=5)warn.push(`이번 주 ${g}는 ${n}세트였어요. 권장(주 ${sr[0]}세트 이상)보다 적어요. 다음 주에 ${g} 운동을 조금 더 넣어보세요.`);
+  });
   const rv=RV[date],notes=exs.map(e=>e.note).join(' ')+' '+(rv?rv.note:'');
   if(rv&&rv.pain==='심함')warn.unshift('심한 통증이 있었어요. 해당 동작은 중단하고, 계속되면 진료를 받아보세요.');
   else if((rv&&rv.pain==='약간')||/통증|아프|두통/.test(notes))warn.push('통증이 기록됐어요. 반복되면 해당 동작을 줄이거나 중단하고, 계속되면 진료를 받아보세요.');
   if(rv&&rv.sec&&ST.mins){
     const m=Math.round(rv.sec/60);
-    if(m>ST.mins*1.25)warn.push(`운동 시간이 ${m}분으로 목표(${ST.mins}분)보다 길었어요. 세트 사이 휴식을 점검해보세요.`);
+    if(m>ST.mins*1.25)warn.push(`운동 시간이 ${m}분으로 목표(${ST.mins}분)보다 길었어요. 시간이 부족하면 운동 개수를 줄이거나 고립 운동끼리 번갈아(슈퍼세트) 해보세요.`);
     else if(m>=ST.mins*0.75)good.push(`운동 시간 ${m}분으로 목표(${ST.mins}분)에 맞췄어요.`);
   }
   if(noRir)warn.push('일부 운동에 RIR이 없어요. 함께 기록하면 증량 시점을 더 정확히 볼 수 있어요.');
@@ -1049,13 +1093,26 @@ ${sec('오늘 운동은 어땠나요?')}<textarea data-i="rvnote" placeholder="�
 
 /* ===== AI 피드백(분석) ===== */
 let RVSEL=null;
+/* 리뷰 분석 기준과 근거 (내 설정에 맞춘 값) */
+function rvWhy(){
+  const r=ROUTINE_RULES,ri=r.rir[ST.intensity]||r.rir['보통'],se=r.sets[ST.exp]||r.sets['1년 미만'];
+  const rt=k=>`${fmtSec(r.rest[k][0])}~${fmtSec(r.rest[k][1])}`;
+  return `<details class="card" id="rvwhy" style="margin-top:12px"><summary><b>분석 기준과 근거</b></summary><div class="mu" style="margin-top:8px;font-size:13px;line-height:1.6">
+<b>목표 반복 횟수</b> 큰 복합 운동(스쿼트·데드리프트·바벨 프레스 등) ${r.reps.big.join('~')}회, 보조 복합 운동 ${r.reps.acc.join('~')}회, 고립 운동 ${r.reps.iso.join('~')}회. 근육 성장은 가벼운 무게부터 무거운 무게까지 한계에 가깝게 하면 비슷하게 일어나서, 운동 종류에 맞게 나눴어요.<br>
+<b>증량</b> 모든 세트에서 목표 범위의 위쪽을 채우면 올려요. 폭은 상체 약 2.5%, 하체 약 5%(최소 원판 2.5kg, 덤벨 2kg)예요. 미국스포츠의학회(ACSM)는 목표보다 1~2회 더 할 수 있으면 2~10% 올리라고 권해요.<br>
+<b>강도(RIR)</b> 선호 강도 '${esc(ST.intensity||'보통')}' 기준 ${rirTxt(ri)}. 연구에서는 한계에 가까울수록 근육 성장이 조금 더 컸고, 근력은 RIR이 달라도 비슷했어요. 한계(RIR 0)까지 가는 게 꼭 필요하지는 않아서 큰 복합 운동에서만 주의를 드려요.<br>
+<b>휴식</b> 큰·보조 복합 운동 ${rt('big')}, 고립 운동 ${rt('iso')}. 1분보다 짧게 쉬면 근육 성장에 조금 불리하고, 1분 30초를 넘으면 차이가 작아요. 그래서 길게 쉬는 건 문제 삼지 않아요.<br>
+<b>주간 세트</b> 운동 경력 '${esc(ST.exp||'1년 미만')}' 기준 부위마다 주 ${se[0]}~${se[1]}세트. 세트를 늘릴수록 효과가 커지지만 많아질수록 늘어나는 폭은 줄어요.<br>
+<b>정체와 피로</b> 최근 4번 기록이 오르지 않거나 두 번 연속 3% 넘게 떨어지면 알려드려요. 이 기준은 연구가 아니라 흔히 쓰는 코칭 방식이에요.<br>
+<span style="font-size:12px">참고: ACSM Position Stand(2009, 2026) · Robinson 외(2024) Sports Medicine · Singer 외(2024) Frontiers in Sports and Active Living · Schoenfeld 외(2017) J Sports Sci · Pelland 외(2024) SportRxiv</span></div></details>`;
+}
 function vRv(p){
   const dates=[...new Set(logs.map(l=>l.date))].sort().reverse();
   if(!dates.length)return `<div class="h1">리뷰</div><div class="card mu" style="margin-top:12px">운동을 기록하면 여기에 분석과 다음 운동 제안이 나와요.</div>`;
   const date=p.date&&dates.includes(p.date)?p.date:(dates.includes(RVSEL)?RVSEL:dates[0]);
   const a=analyze(date),tt=date===today()?'오늘':md(date);
   const rv=a.rv,face=rv&&FACES.find(f=>f[0]===rv.diff);
-  return `<div class="h1">${tt}의 운동 분석</div><div class="mu">기록을 바탕으로 정해진 규칙에 따라 분석했어요.</div>
+  return `<div class="h1">${tt}의 운동 분석</div><div class="mu">AI가 아니라 운동 연구를 바탕으로 정한 규칙으로 분석했어요. <button class="lnk" data-a="rvwhy">기준 보기</button></div>
 <div class="chips" style="margin:12px 0 4px">${dates.slice(0,6).map(d=>`<button class="chip ${d===date?'on':''}" data-a="rvd" data-p="${d}">${md(d)}</button>`).join('')}</div>
 ${rv?`<div class="card" style="margin-top:12px"><div class="row"><span style="font-size:26px">${face?face[1]:''}</span><div class="sp"><b>내 리뷰${face?' · 난이도 '+face[2]:''}</b><div class="mu">${rv.hardest?'가장 힘들었던 운동: '+esc(rv.hardest)+' · ':''}통증 ${esc(rv.pain||'없음')}${rv.sec?' · '+Math.max(1,Math.round(rv.sec/60))+'분':''}</div></div></div>${rv.note?`<div class="mu" style="margin-top:8px">${esc(rv.note)}</div>`:''}</div>`:''}
 <div class="card g" style="margin-top:12px"><div class="h2">잘한 점</div>${a.good.map(t=>`<div class="li">${esc(t)}</div>`).join('')}</div>
@@ -1063,6 +1120,7 @@ ${rv?`<div class="card" style="margin-top:12px"><div class="row"><span style="fo
 <div class="card b"><div class="h2">다음 운동 제안</div>${a.sug.map(s=>`<div class="li"><span><b>${esc(s.ex)}</b><br>${esc(s.t)}</span></div>`).join('')}<button class="btn" data-a="apply" data-p="${date}">다음 운동에 적용하기</button></div>
 ${sec('이번 기록 요약')}
 ${a.exs.map(e=>{const rs=e.sets.map(s=>s.rir===''||s.rir==null?'-':s.rir).join('/');return `<div class="item">${thumb(e.ex,'s')}<div class="sp"><b>${esc(e.ex)}</b><div class="mu">${esc(e.sets.map(s=>wtxt(s)+'×'+num(s.r)).join(' · '))}</div></div><span class="mu" style="text-align:right">RIR<br>${esc(rs)}${e.gap?`<br>세트 간 ${fmtSec(e.gap)}`:''}</span></div>`}).join('')}
+${rvWhy()}
 ${sec('✨ AI 코치에게 질문')}
 <div class="card"><label for="qex" style="margin-top:0">운동 선택</label><select id="qex">${a.exs.map(e=>`<option>${esc(e.ex)}</option>`).join('')}</select>
 <label for="qq">질문</label><textarea id="qq" placeholder="예: 왜 증량을 고려하라고 했나요?"></textarea>
@@ -1095,7 +1153,7 @@ function vLog(){
 ${(()=>{const k=streaks();return `<div class="streak"><div><div class="mu">연속 운동</div><b>🔥 ${k.weeks}주</b></div><div><div class="mu">주 ${k.goalN}회 목표 달성</div><b>${k.goal}주 연속</b><div class="mu" style="font-size:12px">이번 주 ${k.thisWeek}/${k.goalN}회</div></div></div>`})()}
 ${LG.mode==='month'?calHtml(r.a):''}
 <div class="stats"><div class="stat"><div class="mu">운동 횟수</div><b>${s.n}회</b>${pr?dlt(s.n,pr.n):''}</div><div class="stat"><div class="mu">총 볼륨</div><b>${s.v.toLocaleString()}kg</b>${pr?dlt(s.v,pr.v):''}</div><div class="stat"><div class="mu">운동 시간</div><b>${hrs}</b></div></div>
-${(()=>{const gs=setsByGroup(s.ls);if(!gs.length)return '';const mx=gs[0][1];return sec('부위별 세트 수')+`<div class="card">${gs.map(([g,n])=>`<div class="gbar"><span>${esc(g)}</span><span class="bt"><i style="width:${Math.round(n/mx*100)}%"></i></span><b>${n}세트</b></div>`).join('')}${LG.mode==='week'?'<div class="mu" style="margin-top:6px;font-size:12px">근육을 키우려면 부위마다 주 10~20세트 정도가 흔히 권장돼요.</div>':''}</div>`})()}
+${(()=>{const gs=setsByGroup(s.ls);if(!gs.length)return '';const mx=gs[0][1];return sec('부위별 세트 수')+`<div class="card">${gs.map(([g,n])=>`<div class="gbar"><span>${esc(g)}</span><span class="bt"><i style="width:${Math.round(n/mx*100)}%"></i></span><b>${n}세트</b></div>`).join('')}${LG.mode==='week'?`<div class="mu" style="margin-top:6px;font-size:12px">운동 경력 기준 부위마다 주 ${(ROUTINE_RULES.sets[ST.exp]||ROUTINE_RULES.sets['1년 미만']).join('~')}세트 정도가 권장돼요.</div>`:''}</div>`})()}
 ${sec('주요 운동 성장')}
 ${grow.length?grow.map(n=>{const ds=Object.keys(by[n]).sort(),vs=ds.map(d=>by[n][d]);return `<div class="item"><div class="sp"><b>${esc(n)}</b><div class="mu">${r2(vs[0])}kg → ${r2(vs[vs.length-1])}kg · ${ds.length}회</div></div>${spark(vs)}</div>`}).join(''):'<div class="card mu">이 기간의 기록이 없어요.</div>'}
 ${sec('개인 기록')}
@@ -1895,6 +1953,7 @@ rvdone:()=>{
   RV[d]={diff:RVD.diff,hardest:RVD.hardest,pain:RVD.pain,note:RVD.note.trim(),sec:SS.sec,f:SS.f};
   sv(K_RV,RV);SS=null;saveSS();RVSEL=d;stack=[{v:'rv',p:{date:d}}];render();toTop();toast('리뷰를 저장했어요');
 },
+rvwhy:()=>{const d=$('#rvwhy');if(d){d.open=true;d.scrollIntoView({behavior:'smooth',block:'start'})}},
 rvd:p=>{RVSEL=p;stack[stack.length-1].p={date:p};render()},
 rvd2:p=>{RVSEL=p;tab('rv');stack[0].p={date:p};render()},
 apply:p=>{analyze(p).sug.forEach(s=>{ST.targets[s.ex]={w:s.w}});saveST();toast('다음 운동 목표 중량을 저장했어요')},
