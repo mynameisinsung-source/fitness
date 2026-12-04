@@ -114,7 +114,7 @@ function rtBasis(){const P=ST;return `주 ${esc(P.perWeek||3)}회 · ${esc(P.min
 function vRted(p){
   if(p.g!=null){RTG=+p.g;p.g=null}
   const r=routine(),g=RTG,d=rtDay(g),L=d.i;
-  const info=r.auto?`지금은 <b>내 정보(${rtBasis()})</b>에 맞춰 고른 기본 루틴이에요. 고치면 내 루틴으로 저장돼요.`:r.lg?'예전부터 쓰던 루틴이에요. 고친 내용은 바로 저장돼요.':'내가 만든 루틴이에요. 고친 내용은 바로 저장돼요.';
+  const info=r.auto?`지금은 <b>내 정보(${rtBasis()})</b>에 맞춰 고른 기본 루틴이에요. 고치면 내 루틴으로 저장돼요.`:'내가 만든 루틴이에요. 고친 내용은 바로 저장돼요.';
   return hdr('루틴 편집')+`<div class="card mu" style="font-size:14px">${info}</div>
 <div class="days">${[1,2,3,4,5,6,0].map(x=>`<button data-a="rtg" data-p="${x}" class="${x===g?'on':''} ${x===new Date().getDay()?'t':''}">${DAYS[x]}${rtDay(x).i.length?'':'<br><span style="font-size:10px">휴식</span>'}</button>`).join('')}</div>
 <div class="card"><label for="rtf" style="margin-top:0">${DAYS[g]}요일 이름</label><input id="rtf" data-c="rtf" value="${esc(d.f)}" placeholder="${L.length?'예: 가슴 + 삼두':'쉬는 날'}" autocomplete="off">
@@ -124,11 +124,10 @@ ${L.length?L.map((n,i)=>`<div class="item" style="gap:8px">${thumb(n,'s')}<div c
 <button class="btn sub" data-a="rtadd" style="margin-top:8px">+ 운동 넣기</button></div>
 ${rtVolCard(r)}${sec('기본 루틴')}<div class="card"><div class="mu" style="font-size:14px">내 정보(${rtBasis()})에 맞춰 요일별 운동을 다시 골라요. 지금 루틴은 바뀌어요.</div>
 <button class="btn sub" data-a="rtauto" style="margin-top:10px">내 정보에 맞는 기본 루틴으로 바꾸기</button>
-${logsLegacy()&&!r.lg?`<button class="btn ghost" data-a="rtold">예전 루틴으로 되돌리기</button>`:''}
+${logsLegacy()?`<button class="btn ghost" data-a="rtold">예전 루틴으로 되돌리기</button>`:''}
 <button class="btn ghost" data-a="profre">내 정보(주 횟수·시간·기구·통증) 고치기</button></div>`;
 }
 function rtVolCard(r){
-  if(r.lg&&!Object.values(r.d).some(d=>d.p))return '';
   const v=weekVol(r,(g,n)=>dayRx(g,n)),t=vgTarget(ST),fq={};
   [0,1,2,3,4,5,6].forEach(g=>{const s=new Set();(r.d[g]||{i:[]}).i.forEach(n=>[...vgOf(n),...vg2Of(n)].forEach(x=>s.add(x)));s.forEach(x=>fq[x]=(fq[x]||0)+1)});
   const row=g=>{const n=v[g],[lo,hi]=t[g],c=n<lo?(VG_SMALL.includes(g)?'var(--mu)':'var(--wn)'):n>hi?'var(--bl)':'var(--ac)';return `<div class="row" style="padding:5px 0"><span class="sp">${g}</span><span class="mu" style="font-size:12px;margin-right:8px">주 ${fq[g]||0}회 · 목표 ${lo}~${hi}</span><b style="color:${c};min-width:44px;text-align:right">${Math.round(n)}세트</b></div>`};
@@ -177,7 +176,7 @@ function vDetail(p){
 <div class="card">${im.length?`<div class="photos"><figure><button class="zoom" data-a="lb" data-p="${esc(n)}" aria-label="${esc(n)} 동작 크게 보기"><img class="th l" src="${ps(im[0])}" alt="${esc(n)} 시작 자세"></button><figcaption>시작 자세</figcaption></figure><figure><button class="zoom" data-a="lb" data-p="${esc(n)}" aria-label="${esc(n)} 동작 크게 보기"><img class="th l" src="${ps(im[1])}" alt="${esc(n)} 끝 자세"><span class="pl">${ic('play')}</span></button><figcaption>끝 자세 · 눌러서 동작 보기</figcaption></figure></div>`:''}
 <div style="margin-top:10px"><span class="tag">${esc(c.p||c.g||'기타')}</span><span class="tag b">${esc(eqLabel(n)||'기구 없음')}</span></div>
 ${im.length?'<div class="mu" style="margin-top:6px">동작 그림: Everkinetic (CC BY-SA 4.0)을 앱 스타일로 다시 칠했어요. 빨간 부분이 자극 부위예요.</div>':''}</div>
-<div class="card"><div class="mu">추천 세트</div><div style="font-weight:700;margin-top:2px">${esc(daysOf(n).length?descFor(daysOf(n).includes(VD)?VD:daysOf(n)[0],n):(!rtLegacy()?rxTxt(rxFor(n)):c.desc)||'-')}</div>
+<div class="card"><div class="mu">추천 세트</div><div style="font-weight:700;margin-top:2px">${esc(daysOf(n).length?descFor(daysOf(n).includes(VD)?VD:daysOf(n)[0],n):rxTxt(rxFor(n))||'-')}</div>
 <div class="row" style="margin-top:10px"><span class="mu sp">세트 사이 휴식</span><button class="btn sm sub" data-a="radj" data-p="${esc(n)}|-15">−15</button><b style="font-variant-numeric:tabular-nums;min-width:48px;text-align:center">${fmtS(restFor(n))}</b><button class="btn sm sub" data-a="radj" data-p="${esc(n)}|15">+15</button></div></div>
 <div class="stats" style="grid-template-columns:1fr 1fr"><div class="stat"><div class="mu">최고 기록</div><b>${all.length?esc(bestTxt(all.flatMap(l=>l.sets))):'-'}</b></div><div class="stat"><div class="mu">최근 기록</div><b>${lg?esc(bestTxt(lg.sets)):'-'}</b>${lg?`<span class="mu">${md(lg.date)}</span>`:''}</div></div>
 ${sec('왜 추천하나요?')}<div class="card">${why.map(w=>`<div class="li">${esc(w)}</div>`).join('')}</div>
@@ -243,7 +242,7 @@ ${e.sets.length?`<table class="st"><tr><th>세트</th><th>중량</th><th>횟수<
 }
 function wstep(d){const e=SS.ex[SS.idx],cu=curOf(e),st=isDb(e.n)?2:2.5;cu.w=r2(Math.max(0,num(cu.w)+d*st));saveSS();render()}
 function rstep(d){const e=SS.ex[SS.idx],cu=curOf(e);cu.r=String(Math.max(0,num(cu.r)+d));saveSS();render()}
-const restFor=n=>(ST.restBy&&ST.restBy[n])||(!rtLegacy()&&!ST.restSet&&dayRx(new Date().getDay(),n)||{}).rest||ST.restSec;
+const restFor=n=>(ST.restBy&&ST.restBy[n])||(!ST.restSet&&dayRx(new Date().getDay(),n)||{}).rest||ST.restSec;
 const curRest=()=>restFor(SS.ex[SS.idx].n);
 function startRest(){const t=curRest();SS.rest={run:true,left:t,endAt:Date.now()+t*1000};restNotifPrep()}
 function restAdj(n,d){

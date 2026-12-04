@@ -25,15 +25,11 @@ function figSide(pri,sec2){
 const thumb=(n,c)=>{const id=EXMAP[n],im=id&&EXIMG[id];if(im)return `<img class="th ${c||''}" src="${ps(im[1])}" alt="">`;const m=musOf(n);return `<div class="th fg ${c||''}">${figSide(m[0],m[1])}</div>`};
 /* 근육 이름표 */
 const MUSL=[['chest','가슴'],['front-deltoids','어깨(앞·옆)'],['back-deltoids','어깨(뒤)'],['trapezius','승모근'],['upper-back','등(광배)'],['lower-back','허리'],['biceps','이두'],['triceps','삼두'],['forearm','전완'],['abs','복근'],['obliques','옆구리'],['glutes','엉덩이'],['quads','허벅지 앞'],['hamstrings','허벅지 뒤'],['adductors','허벅지 안쪽'],['calves','종아리']];
-/* 예전 루틴에만 있는 운동의 자극 부위: [주 자극, 보조]. 나머지는 사전(EXD)에서 와요 */
-const MUS={
-'벤치프레스(스미스)':[['chest'],['front-deltoids','triceps']],'덤벨 플라이 또는 케이블 플라이':[['chest'],['front-deltoids']],'시티드 덤벨 또는 스미스 숄더프레스':[['front-deltoids'],['triceps','trapezius']],'덤벨 리어델트 플라이':[['back-deltoids'],['trapezius','upper-back']],'리어델트 플라이 또는 페이스 풀':[['back-deltoids'],['trapezius','upper-back']],'스미스머신 바벨로우':[['upper-back','trapezius'],['back-deltoids','biceps','lower-back']],'JM 프레스 또는 케이블 푸시다운':[['triceps'],[]]};
 const GMUS={'가슴':['chest'],'등':['upper-back'],'어깨':['front-deltoids','back-deltoids'],'팔':['biceps','triceps'],'복근':['abs'],'하체':['quads','glutes','hamstrings']};
 const musL=ms=>ms.map(m=>(MUSL.find(x=>x[0]===m)||[0,m])[1]).join(' · ');
 function musOf(n){
   const c=CAT[n];
   if(c&&c.mus&&(c.mus[0].length||c.mus[1].length))return c.mus;
-  if(MUS[n])return MUS[n];
   return[(c&&GMUS[c.g])||[],[]];
 }
 function figM(pri,sec2,cls){
