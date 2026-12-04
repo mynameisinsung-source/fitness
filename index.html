@@ -277,7 +277,7 @@ const ld=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?
 const sv=(k,v)=>{try{if(typeof syncStamp==='function')syncStamp(k,v);localStorage.setItem(k,JSON.stringify(v));if(typeof syncSoon==='function')syncSoon(k);return true}catch(e){toast('저장에 실패했어요. 백업으로 파일을 보관해두세요');return false}};
 let tT=0;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('show'),2000)}
-const APP_VERSION='2.12.0';
+const APP_VERSION='2.13.0';
 const K_KEY='gemini-api-key';
 const K_THEME='workout-theme';
 const ps=p=>document.documentElement.dataset.theme==='light'?p.replace('pose/','pose-light/'):p;
@@ -342,11 +342,142 @@ const LIBX=[
 ['플랭크','',3,'3세트 × 30~60초',['abs'],['obliques']],
 ['크런치','',3,'3세트 × 15~20회',['abs'],['obliques']]];
 LIBX.forEach(x=>{EQR[x[0]]=x[1];if(x[6])EXMAP[x[0]]=x[6]});
+/* 운동 사전 (117개, 문서 「운동 사전」 2026-12-04 기준): [이름, 부위, 세부 부위, 티어, 피로도 1~5, 난이도 초/중/상, 피할 부상(X 빼기 · △ 조심), 기구, 대체 운동, 주 자극, 보조 자극] */
+const EXD=[
+["인클라인 덤벨 프레스","가슴","윗가슴","S",3,"중","어깨△손목△","덤벨+벤치",["인클라인 스미스 머신 벤치프레스"],["chest"],["front-deltoids","triceps"]],
+["덤벨 벤치프레스","가슴","가슴 전체","S",3,"중","어깨△손목△","덤벨+벤치",["바벨 벤치프레스","푸시업"],["chest"],["front-deltoids","triceps"]],
+["스미스 머신 벤치프레스","가슴","가슴 전체","S",3,"초","어깨△손목△","스미스 머신+벤치",["바벨 벤치프레스","체스트 프레스 머신"],["chest"],["front-deltoids","triceps"]],
+["바벨 벤치프레스","가슴","가슴 전체","A",4,"중","어깨X손목△팔꿈치△","바벨+벤치",["덤벨 벤치프레스","스미스 머신 벤치프레스"],["chest"],["front-deltoids","triceps"]],
+["인클라인 스미스 머신 벤치프레스","가슴","윗가슴","A",3,"초","어깨△","스미스 머신+벤치",["인클라인 덤벨 프레스"],["chest"],["front-deltoids","triceps"]],
+["체스트 프레스 머신","가슴","가슴 전체","A",2,"초","어깨△","머신",["스미스 머신 벤치프레스","푸시업"],["chest"],["front-deltoids","triceps"]],
+["인클라인 체스트 프레스 머신","가슴","윗가슴","A",2,"초","어깨△","머신",["인클라인 덤벨 프레스"],["chest"],["front-deltoids","triceps"]],
+["딥스","가슴","아랫가슴","A",3,"상","어깨X팔꿈치△손목△","풀업 바|머신",["디클라인 벤치프레스"],["chest"],["triceps","front-deltoids"]],
+["덤벨 플라이","가슴","가슴 전체","A",2,"중","어깨X팔꿈치△","덤벨+벤치",["펙덱 플라이"],["chest"],["front-deltoids"]],
+["케이블 크로스오버","가슴","아랫가슴·안쪽","A",2,"중","어깨△","케이블",["펙덱 플라이","덤벨 플라이"],["chest"],["front-deltoids"]],
+["로우 투 하이 케이블 플라이","가슴","윗가슴","A",2,"중","어깨△","케이블",["인클라인 덤벨 플라이"],["chest"],["front-deltoids"]],
+["펙덱 플라이","가슴","가슴 전체","A",1,"초","어깨△","머신",["케이블 크로스오버"],["chest"],["front-deltoids"]],
+["인클라인 바벨 벤치프레스","가슴","윗가슴","B",4,"중","어깨X손목△","바벨+벤치",["인클라인 덤벨 프레스"],["chest"],["front-deltoids","triceps"]],
+["디클라인 벤치프레스","가슴","아랫가슴","B",3,"중","어깨△","바벨+벤치|스미스 머신+벤치",["딥스","케이블 크로스오버"],["chest"],["triceps"]],
+["푸시업","가슴","가슴 전체","B",2,"초","손목X어깨△","",["무릎 푸시업","체스트 프레스 머신"],["chest"],["triceps","front-deltoids","abs"]],
+["디클라인 푸시업","가슴","윗가슴","B",2,"중","손목X어깨△","",["인클라인 덤벨 프레스"],["chest"],["front-deltoids","triceps"]],
+["인클라인 덤벨 플라이","가슴","윗가슴","B",2,"중","어깨X","덤벨+벤치",["로우 투 하이 케이블 플라이"],["chest"],["front-deltoids"]],
+["무릎 푸시업","가슴","가슴 전체","C",1,"초","손목△무릎△","",["인클라인 푸시업"],["chest"],["triceps","front-deltoids"]],
+["인클라인 푸시업","가슴","아랫가슴","C",1,"초","손목△","",["무릎 푸시업"],["chest"],["triceps"]],
+["풀업","등","광배","S",3,"상","어깨△팔꿈치△","풀업 바",["어시스트 풀업","랫풀다운"],["upper-back"],["biceps","back-deltoids","forearm"]],
+["랫풀다운","등","광배","S",2,"초","어깨△","케이블",["어시스트 풀업"],["upper-back"],["biceps","back-deltoids"]],
+["체스트 서포티드 덤벨 로우","등","등 두께","S",2,"초","","덤벨+벤치",["시티드 머신 로우"],["upper-back"],["back-deltoids","biceps"]],
+["케이블 로우","등","등 두께","S",2,"초","허리△","케이블",["시티드 머신 로우","밴드 로우"],["upper-back"],["biceps","back-deltoids"]],
+["친업","등","광배","A",3,"상","팔꿈치△손목△","풀업 바",[],["upper-back"],["biceps","forearm"]],
+["어시스트 풀업","등","광배","A",2,"초","어깨△","머신|밴드+풀업 바",["랫풀다운"],["upper-back"],["biceps","back-deltoids"]],
+["클로즈그립 랫풀다운","등","광배 아래쪽","A",2,"초","어깨△","케이블",["랫풀다운"],["upper-back"],["biceps"]],
+["바벨 로우","등","등 두께(중부·광배)","A",4,"중","허리X","바벨",["체스트 서포티드 덤벨 로우","케이블 로우"],["upper-back"],["back-deltoids","biceps","lower-back"]],
+["원암 덤벨 로우","등","광배·등 두께","A",2,"초","허리△","덤벨",["케이블 로우"],["upper-back"],["back-deltoids","biceps"]],
+["시티드 머신 로우","등","등 두께","A",2,"초","","머신",["케이블 로우"],["upper-back"],["biceps","back-deltoids"]],
+["T바 로우","등","등 두께","A",3,"중","허리△","바벨|머신",["체스트 서포티드 덤벨 로우"],["upper-back"],["back-deltoids","biceps","lower-back"]],
+["컨벤셔널 데드리프트","등","등 전체·척추기립근","B",5,"상","허리X무릎△","바벨",["트랩바 데드리프트","루마니안 데드리프트"],["upper-back","lower-back"],["glutes","hamstrings","trapezius","forearm"]],
+["트랩바 데드리프트","등","등 전체·척추기립근","B",5,"중","허리△무릎△","바벨",["컨벤셔널 데드리프트","레그 프레스"],["upper-back","lower-back"],["quads","glutes","trapezius"]],
+["랙 풀","등","등 위쪽·척추기립근","B",4,"중","허리△","바벨",["트랩바 데드리프트"],["upper-back","lower-back"],["glutes","trapezius","forearm"]],
+["펜들레이 로우","등","등 두께","B",4,"상","허리X","바벨",["바벨 로우"],["upper-back"],["back-deltoids","biceps","lower-back"]],
+["스미스 머신 로우","등","등 두께","B",3,"초","허리△","스미스 머신",["바벨 로우"],["upper-back"],["back-deltoids","biceps"]],
+["인버티드 로우","등","등 두께","B",2,"초","","스미스 머신|바벨|풀업 바",["밴드 로우"],["upper-back"],["biceps","back-deltoids","abs"]],
+["케이블 풀오버","등","광배","B",1,"중","어깨△","케이블",["덤벨 풀오버"],["upper-back"],["chest","triceps"]],
+["밴드 로우","등","등 두께","C",1,"초","","밴드",["원암 덤벨 로우"],["upper-back"],["biceps","back-deltoids"]],
+["덤벨 풀오버","등","광배·가슴","C",2,"중","어깨X","덤벨+벤치",["케이블 풀오버"],["upper-back","chest"],["triceps"]],
+["백 익스텐션","등","척추기립근","C",2,"초","허리△","벤치",["굿모닝","버드독"],["lower-back"],["glutes","hamstrings"]],
+["덤벨 레터럴 레이즈","어깨","옆어깨","S",1,"초","어깨△","덤벨",["케이블 레터럴 레이즈","밴드 레터럴 레이즈"],["front-deltoids"],["trapezius"]],
+["케이블 레터럴 레이즈","어깨","옆어깨","S",1,"중","어깨△","케이블",["덤벨 레터럴 레이즈"],["front-deltoids"],["trapezius"]],
+["머신 숄더프레스","어깨","앞어깨","S",2,"초","어깨△","머신",["덤벨 숄더프레스"],["front-deltoids"],["triceps"]],
+["리버스 펙덱","어깨","뒤어깨","S",1,"초","","머신",["리어델트 플라이"],["back-deltoids"],["trapezius","upper-back"]],
+["바벨 오버헤드 프레스","어깨","앞어깨","A",4,"중","어깨X허리△목△","바벨",["덤벨 숄더프레스","스미스 머신 숄더프레스"],["front-deltoids"],["triceps","abs"]],
+["스미스 머신 숄더프레스","어깨","앞어깨","A",3,"초","어깨X목△","스미스 머신+벤치",["머신 숄더프레스"],["front-deltoids"],["triceps"]],
+["덤벨 숄더프레스","어깨","앞어깨","A",3,"초","어깨X목△","덤벨",["머신 숄더프레스","랜드마인 프레스"],["front-deltoids"],["triceps"]],
+["인클라인 덤벨 레터럴 레이즈","어깨","옆어깨","A",1,"초","어깨△","덤벨+벤치",["덤벨 레터럴 레이즈"],["front-deltoids"],["back-deltoids"]],
+["머신 레터럴 레이즈","어깨","옆어깨","A",1,"초","어깨△","머신",["덤벨 레터럴 레이즈"],["front-deltoids"],["trapezius"]],
+["리어델트 플라이","어깨","뒤어깨","A",1,"초","","덤벨",["리버스 펙덱","페이스 풀"],["back-deltoids"],["trapezius","upper-back"]],
+["페이스 풀","어깨","뒤어깨·회전근개","A",1,"초","","케이블|밴드",["밴드 풀어파트"],["back-deltoids"],["trapezius"]],
+["아놀드 프레스","어깨","앞·옆어깨","B",3,"중","어깨X","덤벨",["덤벨 숄더프레스"],["front-deltoids"],["triceps"]],
+["랜드마인 프레스","어깨","앞어깨·윗가슴","B",2,"중","어깨△","바벨",["덤벨 숄더프레스"],["front-deltoids","chest"],["triceps","abs"]],
+["밴드 레터럴 레이즈","어깨","옆어깨","B",1,"초","","밴드",["덤벨 레터럴 레이즈"],["front-deltoids"],["trapezius"]],
+["밴드 풀어파트","어깨","뒤어깨","B",1,"초","","밴드",["페이스 풀"],["back-deltoids"],["upper-back","trapezius"]],
+["덤벨 슈러그","어깨","승모근 상부","B",2,"초","목X","덤벨|바벨",[],["trapezius"],["forearm"]],
+["덤벨 프론트 레이즈","어깨","앞어깨","C",1,"초","어깨△","덤벨",[],["front-deltoids"],["chest"]],
+["파이크 푸시업","어깨","앞어깨","C",2,"중","어깨X손목X목△","",["덤벨 숄더프레스"],["front-deltoids"],["triceps"]],
+["오버헤드 케이블 삼두 익스텐션","팔","삼두 장두","S",1,"초","팔꿈치X어깨△","케이블",["덤벨 오버헤드 익스텐션"],["triceps"],[]],
+["케이블 푸시다운","팔","삼두 외측두","S",1,"초","팔꿈치△","케이블",["밴드 푸시다운"],["triceps"],[]],
+["인클라인 덤벨컬","팔","이두 장두","S",1,"초","어깨△팔꿈치△","덤벨+벤치",[],["biceps"],["forearm"]],
+["프리처 컬","팔","이두 단두","S",1,"초","팔꿈치X","머신|바벨+벤치|덤벨+벤치",["케이블 컬"],["biceps"],["forearm"]],
+["바벨 컬","팔","이두","A",1,"초","손목△팔꿈치△","바벨",["덤벨 컬","케이블 컬"],["biceps"],["forearm"]],
+["덤벨 컬","팔","이두","A",1,"초","팔꿈치△","덤벨",["밴드 컬","케이블 컬"],["biceps"],["forearm"]],
+["해머컬","팔","상완근·완요골근","A",1,"초","","덤벨",[],["biceps","forearm"],[]],
+["케이블 컬","팔","이두","A",1,"초","팔꿈치△","케이블",["덤벨 컬"],["biceps"],["forearm"]],
+["덤벨 오버헤드 익스텐션","팔","삼두 장두","A",1,"초","팔꿈치X어깨X","덤벨",["오버헤드 케이블 삼두 익스텐션"],["triceps"],[]],
+["라잉 트라이셉스 익스텐션","팔","삼두 장두","A",1,"중","팔꿈치X","바벨+벤치|덤벨+벤치",["오버헤드 케이블 삼두 익스텐션"],["triceps"],[]],
+["클로즈그립 벤치프레스","팔","삼두","A",3,"중","손목X어깨△팔꿈치△","바벨+벤치|스미스 머신+벤치",["다이아몬드 푸시업","딥스"],["triceps"],["chest","front-deltoids"]],
+["JM 프레스","팔","삼두","B",2,"상","팔꿈치X어깨△","바벨+벤치|스미스 머신+벤치",["클로즈그립 벤치프레스"],["triceps"],["chest"]],
+["컨센트레이션 컬","팔","이두","B",1,"초","팔꿈치△","덤벨",["프리처 컬"],["biceps"],["forearm"]],
+["밴드 컬","팔","이두","B",1,"초","","밴드",["덤벨 컬"],["biceps"],["forearm"]],
+["밴드 푸시다운","팔","삼두 외측두","B",1,"초","","밴드",["케이블 푸시다운"],["triceps"],[]],
+["다이아몬드 푸시업","팔","삼두","B",2,"중","손목X팔꿈치△","",["클로즈그립 벤치프레스"],["triceps"],["chest","front-deltoids"]],
+["리스트 컬","팔","전완 굴곡근","B",1,"초","손목△","덤벨|바벨",["파머스 워크"],["forearm"],[]],
+["파머스 워크","팔","전완(악력)·승모근","B",3,"초","허리△","덤벨",["리스트 컬"],["forearm","trapezius"],["abs","calves"]],
+["덤벨 킥백","팔","삼두 외측두","C",1,"초","","덤벨",["케이블 킥백"],["triceps"],["back-deltoids"]],
+["벤치 딥스","팔","삼두","C",1,"초","어깨X손목△","",["케이블 푸시다운"],["triceps"],["front-deltoids"]],
+["핵 스쿼트","하체","허벅지 앞","S",4,"초","무릎X","머신",["레그 프레스"],["quads"],["glutes"]],
+["레그 프레스","하체","허벅지 앞·엉덩이","S",3,"초","무릎X허리△","머신",["핵 스쿼트","고블릿 스쿼트"],["quads","glutes"],["adductors","hamstrings"]],
+["레그 익스텐션","하체","허벅지 앞","S",1,"초","무릎X","머신",[],["quads"],[]],
+["불가리안 스플릿 스쿼트","하체","허벅지 앞·엉덩이","S",3,"중","무릎X발목△","",["런지","스텝업"],["quads","glutes"],["adductors","abs"]],
+["루마니안 데드리프트","하체","햄스트링·엉덩이","S",4,"중","허리X","바벨|덤벨",["덤벨 루마니안 데드리프트","굿모닝"],["hamstrings","glutes"],["lower-back","forearm"]],
+["시티드 레그 컬","하체","햄스트링","S",1,"초","","머신",["라잉 레그 컬"],["hamstrings"],["calves"]],
+["카프 레이즈","하체","종아리(비복근)","S",1,"초","발목△","",["시티드 카프 레이즈"],["calves"],[]],
+["바벨 백 스쿼트","하체","허벅지 앞·엉덩이","A",5,"상","허리X무릎X발목△","바벨",["스미스 머신 스쿼트","레그 프레스"],["quads","glutes"],["adductors","lower-back","abs"]],
+["프론트 스쿼트","하체","허벅지 앞","A",5,"상","무릎X손목△허리△","바벨",["고블릿 스쿼트","핵 스쿼트"],["quads"],["glutes","abs","upper-back"]],
+["스미스 머신 스쿼트","하체","허벅지 앞·엉덩이","A",4,"초","무릎X허리△","스미스 머신",["레그 프레스"],["quads","glutes"],["adductors"]],
+["고블릿 스쿼트","하체","허벅지 앞·엉덩이","A",2,"초","무릎△","덤벨",["맨몸 스쿼트","레그 프레스"],["quads","glutes"],["abs","adductors"]],
+["런지","하체","허벅지 앞·엉덩이","A",2,"초","무릎X발목△","",["리버스 런지","스텝업"],["quads","glutes"],["adductors","hamstrings"]],
+["리버스 런지","하체","엉덩이·허벅지 앞","A",2,"초","무릎△","",["스텝업"],["glutes","quads"],["hamstrings"]],
+["덤벨 루마니안 데드리프트","하체","햄스트링·엉덩이","A",3,"초","허리△","덤벨",["루마니안 데드리프트"],["hamstrings","glutes"],["lower-back"]],
+["힙 쓰러스트","하체","엉덩이","A",3,"초","허리△","바벨+벤치|덤벨+벤치",["글루트 브릿지"],["glutes"],["hamstrings","quads"]],
+["라잉 레그 컬","하체","햄스트링","A",1,"초","","머신",["시티드 레그 컬","노르딕 컬"],["hamstrings"],["calves"]],
+["박스 스쿼트","하체","엉덩이·허벅지 앞","B",1,"초","무릎△","",["맨몸 스쿼트"],["glutes","quads"],["hamstrings"]],
+["스텝업","하체","엉덩이·허벅지 앞","B",2,"초","무릎△발목△","",["리버스 런지"],["glutes","quads"],["calves"]],
+["싱글 레그 루마니안 데드리프트","하체","햄스트링·엉덩이","B",2,"중","허리△발목△","",["덤벨 루마니안 데드리프트"],["hamstrings","glutes"],["abs"]],
+["굿모닝","하체","햄스트링·척추기립근","B",4,"상","허리X","바벨",["루마니안 데드리프트","백 익스텐션"],["hamstrings","lower-back"],["glutes"]],
+["케이블 킥백","하체","엉덩이","B",1,"초","","케이블",[],["glutes"],["hamstrings"]],
+["노르딕 컬","하체","햄스트링","B",2,"상","무릎△","",["라잉 레그 컬"],["hamstrings"],["glutes"]],
+["힙 어브덕션","하체","엉덩이 옆(중둔근)","B",1,"초","","머신|밴드",[],["glutes"],[]],
+["힙 어덕션","하체","내전근","B",1,"초","","머신",["코펜하겐 플랭크"],["adductors"],[]],
+["시티드 카프 레이즈","하체","종아리(가자미근)","B",1,"초","발목△","머신|덤벨",["카프 레이즈"],["calves"],[]],
+["맨몸 스쿼트","하체","허벅지 앞·엉덩이","C",1,"초","무릎△","",["박스 스쿼트"],["quads","glutes"],["adductors"]],
+["글루트 브릿지","하체","엉덩이","C",1,"초","","",["힙 쓰러스트"],["glutes"],["hamstrings"]],
+["케이블 크런치","복근","복근","S",1,"중","허리△","케이블",["크런치"],["abs"],[]],
+["행잉 레그 레이즈","복근","복근 아래쪽","S",2,"상","어깨△허리△","풀업 바",["라잉 레그 레이즈"],["abs"],["forearm"]],
+["앱 롤아웃","복근","복근(버티기)","A",2,"상","허리X어깨△","",["플랭크"],["abs"],["upper-back","front-deltoids"]],
+["데드버그","복근","복근(버티기)","A",1,"초","","",["플랭크"],["abs"],[]],
+["팔로프 프레스","복근","옆구리(회전 버티기)","A",1,"초","","케이블|밴드",["사이드 플랭크"],["obliques"],["front-deltoids"]],
+["플랭크","복근","복근(버티기)","B",1,"초","어깨△손목△","",["데드버그"],["abs"],["front-deltoids","glutes"]],
+["사이드 플랭크","복근","옆구리","B",1,"초","어깨△","",["팔로프 프레스"],["obliques"],["glutes"]],
+["버드독","복근","척추기립근·복근","B",1,"초","손목△","",["데드버그"],["lower-back","abs"],["glutes","back-deltoids"]],
+["크런치","복근","복근 위쪽","B",1,"초","목△허리△","",["케이블 크런치"],["abs"],[]],
+["리버스 크런치","복근","복근 아래쪽","B",1,"초","","",["라잉 레그 레이즈"],["abs"],[]],
+["라잉 레그 레이즈","복근","복근 아래쪽","B",1,"초","허리△","",["리버스 크런치"],["abs"],[]],
+["코펜하겐 플랭크","복근","내전근·옆구리","B",1,"중","무릎△","",["힙 어덕션"],["adductors","obliques"],["glutes"]]
+];
+const EXI={};EXD.forEach(x=>{const inj={};(x[6].match(/[가-힣]+[X△]/g)||[]).forEach(t=>inj[t.slice(0,-1)]=t.slice(-1));EXI[x[0]]={n:x[0],part:x[1],sub:x[2],tier:x[3],fat:x[4],diff:x[5],inj,eq:x[7],alts:x[8],mus:[x[9],x[10]]};EQR[x[0]]=x[7]});
+/* 그림이 같은 운동은 같은 그림을 써요 */
+[['스미스 머신 벤치프레스','0078'],['스미스 머신 로우','0026'],['덤벨 플라이','0056'],['인클라인 덤벨 컬','0214'],['클로즈그립 랫풀다운','0096'],['어시스트 풀업','0087'],['친업','0087']].forEach(([n,id])=>{if(!EXMAP[n])EXMAP[n]=id});
+const TIER_N={S:0,A:1,B:2,C:3},DIFF_N={'초':1,'중':2,'상':3};
+const tierOf=n=>EXI[n]?EXI[n].tier:'';
+/* 아픈 부위 기준: X 빼기, △ 조심(세트 줄이고 RIR 1 더 남기기). 사전에 없는 운동은 예전 규칙(PAIN_AVOID)에 걸리면 X */
+function injOf(n,pains){let r='';(pains||[]).forEach(pn=>{const e=EXI[n];const v=e?e.inj[pn]||'':(PAIN_AVOID[pn]&&PAIN_AVOID[pn].test(n)?'X':'');if(v==='X')r='X';else if(v==='△'&&r!=='X')r='△'});return r}
+/* 경력별로 고를 수 있는 난이도: 처음이면 초, 1년 미만(또는 미설정)은 초·중, 1년 이상은 전부 */
+const diffMax=P=>P.exp==='처음이에요'?1:(!P.exp||P.exp==='1년 미만')?2:3;
+const diffOf=n=>EXI[n]?DIFF_N[EXI[n].diff]:(/^바벨 /.test(n)?2:1);
+const fatOf=n=>EXI[n]?EXI[n].fat:(exKind(n)==='big'?4:exKind(n)==='acc'?3:1);
 const PRULES=[['복근',/레그 레이즈|플랭크|크런치/],['하체',/스쿼트|레그 프레스|데드리프트|힙 쓰러스트|브릿지|런지|레그 컬|레그 익스텐션|카프/],['어깨',/레터럴|숄더프레스|오버헤드 프레스|리어델트|페이스 풀|풀어파트/],['이두',/컬/],['삼두',/JM|푸시다운|삼두|익스텐션/],['등',/풀업|랫풀|로우|풀오버/],['가슴',/벤치프레스|덤벨 프레스|플라이|푸시업|체스트 프레스/]];
 const partOf=n=>{const r=PRULES.find(q=>q[1].test(n));return r?r[0]:''};
 const grp=n=>{const p=partOf(n);return p==='이두'||p==='삼두'?'팔':p};
 const CAT={};
-const BUILTIN=new Set(LIBX.map(x=>x[0]));[1,2,3,4,5,6,0].forEach(g=>RT0[g].i.forEach(x=>BUILTIN.add(x[0])));
+const BUILTIN=new Set(LIBX.map(x=>x[0]).concat(EXD.map(x=>x[0])));[1,2,3,4,5,6,0].forEach(g=>RT0[g].i.forEach(x=>BUILTIN.add(x[0])));
 /* 예전 루틴 운동의 추천 세트 문구에는 개발자 본인의 중량(예: 50kg)이 들어 있어서, 예전 루틴을 쓰는 사람에게만 그대로 보여주고 다른 사람에게는 중량을 뺀 문구를 보여줘요 */
 const genDesc=d=>String(d||'').replace(/^[\d.~]+kg( 기준)? · /,'').replace(/ · \d+회 달성 시 [\d.~]+kg$/,'').replace(/ · [^·]*kg[^·]*$/,'').replace(' · 월요일보다 가볍게','');
 function buildCat(){
@@ -355,6 +486,7 @@ function buildCat(){
   [1,2,3,4,5,6,0].forEach(g=>RT0[g].i.forEach(x=>{if(!CAT[x[0]])CAT[x[0]]=lg?{n:x[0],kg:x[1],sets:x[2],desc:x[3]}:{n:x[0],kg:'',sets:x[2],desc:genDesc(x[3])}}));
   LIBX.forEach(x=>{CAT[x[0]]={n:x[0],kg:'',sets:x[2],desc:x[3],mus:[x[4],x[5]]}});
   Object.values(CAT).forEach(c=>{c.p=partOf(c.n);c.g=grp(c.n)});
+  EXD.forEach(x=>{const e=EXI[x[0]],c=CAT[x[0]]||(CAT[x[0]]={n:x[0],kg:'',sets:3,desc:''});c.mus=e.mus;c.g=e.part;c.p=e.part==='팔'?(/삼두/.test(e.sub)?'삼두':/이두|상완근/.test(e.sub)?'이두':'팔'):e.part;c.tier=e.tier});
   (ST.custom||[]).forEach(x=>{if(!x||!x.n||BUILTIN.has(x.n))return;CAT[x.n]={n:x.n,kg:x.kg===''?'':num(x.kg),sets:num(x.sets)||3,desc:x.desc||'',p:x.g||'기타',g:x.g||'기타',mus:x.mus||[[],[]],custom:true};EQR[x.n]=x.eq||''});
 }
 
@@ -370,26 +502,31 @@ const rtLegacy=()=>ST.rt&&ST.rt.d?!!ST.rt.lg:logsLegacy();
 function rtLegacyBase(){const d={};[0,1,2,3,4,5,6].forEach(g=>{d[g]={f:RT0[g].f,m:RT0[g].m||'',i:RT0[g].i.map(x=>x[0])}});return{lg:1,d}}
 /* 규칙 기반 기본 루틴: 슬롯마다 후보를 앞에서부터 보고, 가진 기구로 할 수 있고 아프거나 싫은 운동이 아닌 첫 운동을 골라요 */
 const PAIN_AVOID={'목':/오버헤드 프레스|숄더프레스/,'어깨':/오버헤드 프레스|숄더프레스|JM|풀오버|바벨 벤치프레스|풀업/,'팔꿈치':/JM|삼두|덤벨 오버헤드 익스텐션|바벨 컬/,'손목':/바벨 컬|푸시업|JM/,'허리':/바벨 백 스쿼트|루마니안|바벨 로우|바벨 오버헤드/,'무릎':/스쿼트|런지|레그 익스텐션|레그 프레스/,'발목':/런지|카프|스쿼트/};
+/* 슬롯마다 후보를 운동 사전의 티어 순서(S → A → B → C)로 적어 뒀어요. 앞에서부터 기구·부상·난이도·피로도 조건에 맞는 첫 운동을 골라요 */
 const SL={
- sq:['바벨 백 스쿼트','레그 프레스','고블릿 스쿼트','맨몸 스쿼트','글루트 브릿지'],
- sq2:['레그 프레스','고블릿 스쿼트','런지','맨몸 스쿼트'],
- hinge:['루마니안 데드리프트','힙 쓰러스트','레그 컬','글루트 브릿지'],
- glute:['힙 쓰러스트','글루트 브릿지','레그 컬'],
- lunge:['런지','레그 익스텐션','레그 프레스','맨몸 스쿼트'],
- curl:['레그 컬','글루트 브릿지'],ext:['레그 익스텐션','런지'],calf:['카프 레이즈'],
- hpush:['바벨 벤치프레스','벤치프레스(스미스)','덤벨 벤치프레스','체스트 프레스 머신','푸시업'],
- ipush:['인클라인 덤벨 프레스','인클라인 스미스 머신 벤치프레스','덤벨 벤치프레스','체스트 프레스 머신','푸시업'],
- vpush:['덤벨 숄더프레스','스미스 머신 숄더프레스','바벨 오버헤드 프레스','덤벨 레터럴 레이즈'],
- vpull:['랫풀다운','풀업','원암 덤벨 로우','밴드 로우'],
- hpull:['케이블 로우','원암 덤벨 로우','체스트 서포티드 덤벨 로우','바벨 로우','밴드 로우'],
- pullover:['케이블 풀오버','체스트 서포티드 덤벨 로우','밴드 풀어파트'],
- lat:['덤벨 레터럴 레이즈','인클라인 덤벨 레터럴 레이즈','밴드 풀어파트'],
- rear:['리어델트 플라이','페이스 풀','밴드 풀어파트'],
- fly:['덤벨 플라이 또는 케이블 플라이','푸시업'],
- bi:['덤벨 컬','바벨 컬','인클라인 덤벨컬','해머컬'],bi2:['해머컬','인클라인 덤벨컬','덤벨 컬'],
- tri:['케이블 푸시다운','오버헤드 케이블 삼두 익스텐션','덤벨 오버헤드 익스텐션','밴드 푸시다운'],
- tri2:['오버헤드 케이블 삼두 익스텐션','덤벨 오버헤드 익스텐션','밴드 푸시다운','케이블 푸시다운'],
- core:['플랭크','크런치','라잉 레그 레이즈'],core2:['라잉 레그 레이즈','크런치','플랭크']};
+ sq:['핵 스쿼트','레그 프레스','바벨 백 스쿼트','스미스 머신 스쿼트','프론트 스쿼트','고블릿 스쿼트','박스 스쿼트','맨몸 스쿼트'],
+ sq2:['레그 프레스','불가리안 스플릿 스쿼트','고블릿 스쿼트','스미스 머신 스쿼트','리버스 런지','런지','스텝업','맨몸 스쿼트'],
+ hinge:['루마니안 데드리프트','덤벨 루마니안 데드리프트','힙 쓰러스트','싱글 레그 루마니안 데드리프트','굿모닝','글루트 브릿지'],
+ glute:['힙 쓰러스트','불가리안 스플릿 스쿼트','케이블 킥백','힙 어브덕션','글루트 브릿지'],
+ lunge:['불가리안 스플릿 스쿼트','리버스 런지','런지','스텝업','레그 익스텐션','맨몸 스쿼트'],
+ curl:['시티드 레그 컬','라잉 레그 컬','노르딕 컬','싱글 레그 루마니안 데드리프트','글루트 브릿지'],
+ ext:['레그 익스텐션','불가리안 스플릿 스쿼트','리버스 런지','스텝업'],
+ calf:['카프 레이즈','시티드 카프 레이즈'],
+ hpush:['덤벨 벤치프레스','스미스 머신 벤치프레스','바벨 벤치프레스','체스트 프레스 머신','딥스','푸시업','무릎 푸시업'],
+ ipush:['인클라인 덤벨 프레스','인클라인 스미스 머신 벤치프레스','인클라인 체스트 프레스 머신','인클라인 바벨 벤치프레스','디클라인 푸시업','덤벨 벤치프레스','푸시업','무릎 푸시업'],
+ vpush:['머신 숄더프레스','덤벨 숄더프레스','스미스 머신 숄더프레스','바벨 오버헤드 프레스','랜드마인 프레스','아놀드 프레스','파이크 푸시업'],
+ vpull:['풀업','랫풀다운','어시스트 풀업','친업','클로즈그립 랫풀다운','인버티드 로우','원암 덤벨 로우','밴드 로우'],
+ hpull:['체스트 서포티드 덤벨 로우','케이블 로우','시티드 머신 로우','원암 덤벨 로우','T바 로우','바벨 로우','스미스 머신 로우','펜들레이 로우','인버티드 로우','밴드 로우'],
+ pullover:['클로즈그립 랫풀다운','케이블 풀오버','원암 덤벨 로우','덤벨 풀오버','밴드 풀어파트'],
+ lat:['덤벨 레터럴 레이즈','케이블 레터럴 레이즈','인클라인 덤벨 레터럴 레이즈','머신 레터럴 레이즈','밴드 레터럴 레이즈'],
+ rear:['리버스 펙덱','리어델트 플라이','페이스 풀','밴드 풀어파트'],
+ fly:['케이블 크로스오버','펙덱 플라이','덤벨 플라이','로우 투 하이 케이블 플라이','인클라인 덤벨 플라이','푸시업'],
+ bi:['인클라인 덤벨컬','프리처 컬','바벨 컬','덤벨 컬','케이블 컬','밴드 컬','컨센트레이션 컬'],
+ bi2:['해머컬','프리처 컬','인클라인 덤벨컬','케이블 컬','덤벨 컬','밴드 컬'],
+ tri:['케이블 푸시다운','오버헤드 케이블 삼두 익스텐션','덤벨 오버헤드 익스텐션','라잉 트라이셉스 익스텐션','클로즈그립 벤치프레스','밴드 푸시다운','다이아몬드 푸시업','덤벨 킥백','벤치 딥스'],
+ tri2:['오버헤드 케이블 삼두 익스텐션','덤벨 오버헤드 익스텐션','라잉 트라이셉스 익스텐션','케이블 푸시다운','밴드 푸시다운','덤벨 킥백'],
+ core:['케이블 크런치','행잉 레그 레이즈','앱 롤아웃','데드버그','크런치','플랭크','리버스 크런치'],
+ core2:['행잉 레그 레이즈','팔로프 프레스','데드버그','리버스 크런치','라잉 레그 레이즈','사이드 플랭크']};
 const DT={
  fa:['전신 A',['sq','hpush','vpull','hinge','vpush','core','bi','tri']],
  fb:['전신 B',['hinge','ipush','hpull','sq2','vpush','core2','lat','bi2']],
@@ -435,10 +572,13 @@ function rxFor(n,P,sets){
   if(/플랭크/.test(n))reps='30~60초';else if(/런지|원암/.test(n))reps=(/런지/.test(n)?'다리별 ':'팔별 ')+reps;
   const ri=ROUTINE_RULES.rir[P.intensity]||ROUTINE_RULES.rir['보통'];
   let rir=ri[0]===ri[1]?String(ri[0]):ri[0]+'~'+ri[1];if(isNov(P)&&k==='big'&&ri[1]<3)rir='2~3';
-  const rr=ROUTINE_RULES.rest[k],rest=gk==='hyp'?Math.round((rr[0]+rr[1])/2/15)*15:rr[0]; // 근비대는 범위 가운데, 감량·체력은 짧은 쪽
-  return{s:sets||RT_RULES.startSets[k],r:reps,rir,rest};
+  const rr=ROUTINE_RULES.rest[k];let rest=gk==='hyp'?Math.round((rr[0]+rr[1])/2/15)*15:rr[0]; // 근비대는 범위 가운데, 감량·체력은 짧은 쪽
+  if(fatOf(n)>=4)rest=rr[1];                                            // 피로도 4~5(스쿼트·데드리프트 등)는 길게 쉬어요
+  const o={s:sets||RT_RULES.startSets[k],r:reps,rir,rest};
+  if(injOf(n,P.pain)==='△'){o.c=1;o.rir=rir.replace(/\d+/g,d=>String(+d+1))} // 아픈 부위에 조심할 운동: RIR 1 더 남기고 세트를 늘리지 않아요
+  return o;
 }
-const rxTxt=x=>`${x.s}세트 × ${/초$/.test(x.r)?x.r:x.r+'회'} · RIR ${x.rir} · 휴식 ${fmtSec(x.rest)}`;
+const rxTxt=x=>`${x.s}세트 × ${/초$/.test(x.r)?x.r:x.r+'회'} · RIR ${x.rir} · 휴식 ${fmtSec(x.rest)}${x.c?' · 아픈 부위 조심':''}`;
 const descFor=(g,n)=>{const x=dayRx(g,n);return x?rxTxt(x):((CAT[n]||{}).desc||'')};
 const dayRx=(g,n)=>{const d=rtDay(g),x=d.p&&d.p[n];if(x)return x;return rtLegacy()?null:rxFor(n,ST,(CAT[n]&&CAT[n].custom&&CAT[n].sets)||null)};
 const exTime=x=>x.s*(x.rest+RT_RULES.setWork)+RT_RULES.exSetup;
@@ -451,13 +591,19 @@ function rtTemplate(P){
   const cnt=Math.max(3,Math.min(8,Math.round(mins/12)));
   const eq=P.equip||EQ_ALL,pains=(P.pain||[]).filter(x=>PAIN_AVOID[x]);
   const dis=String(P.dislike||'').split(/[,،、\n]/).map(x=>x.trim()).filter(Boolean);
-  const nov=!P.exp||P.exp==='처음이에요'; // 처음이면 바벨 큰 운동 대신 덤벨·머신부터
-  const ok=nm=>okEq(nm,eq)&&!(nov&&/^바벨 /.test(nm))&&!pains.some(x=>PAIN_AVOID[x].test(nm))&&!dis.some(x=>nm.includes(x)||x.includes(nm));
+  const dmax=diffMax(P),painL=P.pain||[];
+  const base=nm=>okEq(nm,eq)&&injOf(nm,painL)!=='X'&&!dis.some(x=>nm.includes(x)||x.includes(nm));
+  /* 슬롯 후보 + 그 후보들의 대체 운동(사전)을 뒤에 붙여요. X는 늘 빼고, 1차: 경력에 맞는 난이도 · 하루에 피로도 4~5 운동은 2개까지 → 2차: 난이도 한 단계 위까지 → 3차: 피로도 제한도 풀기 */
+  const candOf=sl=>{const a=SL[sl].slice();SL[sl].forEach(x=>((EXI[x]||{}).alts||[]).forEach(y=>{if(!a.includes(y))a.push(y)}));return a};
+  const pickFor=(sl,used)=>{const heavy=used.filter(x=>fatOf(x)>=4).length,c=candOf(sl).filter(x=>!used.includes(x)&&base(x));
+    const tests=[x=>diffOf(x)<=dmax&&(heavy<2||fatOf(x)<4),x=>diffOf(x)<=dmax+1&&(heavy<2||fatOf(x)<4),x=>diffOf(x)<=dmax+1];
+    for(const t of tests){const f=c.filter(t);if(!f.length)continue;const tn=x=>TIER_N[tierOf(x)]??4,t0=tn(f[0]);return f.find(x=>SL[sl].includes(x)&&tn(x)===t0&&injOf(x,painL)==='')||f[0]}return null}; // 같은 티어 안에서는 △ 없는 운동을 먼저
   const d={};[0,1,2,3,4,5,6].forEach(g=>{d[g]={f:'',m:'',i:[],p:{}}});
   const days=Object.keys(WEEK[n]).map(Number);
   days.forEach(g=>{
     const [title,slots]=DT[WEEK[n][g]],used=[],p={};
-    for(const sl of slots){if(used.length>=cnt)break;const pick=SL[sl].find(x=>ok(x)&&!used.includes(x));if(pick){used.push(pick);p[pick]=rxFor(pick,P)}}
+    for(const sl of slots){if(used.length>=cnt)break;const pick=pickFor(sl,used);if(pick){used.push(pick);p[pick]=rxFor(pick,P)}}
+    used.sort((a,b)=>fatOf(b)-fatOf(a)); // 피로도가 큰 운동부터 (같으면 슬롯 순서대로)
     while(used.length>2&&dayTime(used,p)>budget){const x=used.pop();delete p[x]} // 시간이 모자라면 뒤쪽(작은) 운동부터 빼요
     d[g]={f:title,m:'',i:used,p};
   });
@@ -468,7 +614,7 @@ function rtTemplate(P){
     const v=weekVol(r),need=Object.keys(tgt).filter(g=>v[g]<aim(g)).sort((a,b)=>(v[a]/aim(a))-(v[b]/aim(b)));
     let done=false;
     for(const g of need){
-      const cand=[];days.forEach(dg=>d[dg].i.forEach(nm=>{const x=d[dg].p[nm];if(vgOf(nm).includes(g)&&x.s<R.maxSets[kindOf(nm)]&&dayTime(d[dg].i,d[dg].p)+x.rest+R.setWork<=budget&&!vgOf(nm).some(o=>o!==g&&v[o]>=tgt[o][1]*1.25))cand.push([dg,nm,x])}));
+      const cand=[];days.forEach(dg=>d[dg].i.forEach(nm=>{const x=d[dg].p[nm];if(vgOf(nm).includes(g)&&!x.c&&x.s<R.maxSets[kindOf(nm)]&&dayTime(d[dg].i,d[dg].p)+x.rest+R.setWork<=budget&&!vgOf(nm).some(o=>o!==g&&v[o]>=tgt[o][1]*1.25))cand.push([dg,nm,x])}));
       if(!cand.length)continue;
       cand.sort((a,b)=>a[2].s-b[2].s||dayTime(d[a[0]].i,d[a[0]].p)-dayTime(d[b[0]].i,d[b[0]].p));
       cand[0][2].s++;done=true;break;
@@ -505,7 +651,7 @@ const ROUTINE_RULES={
   rest:{big:[120,180],acc:[120,180],iso:[60,90]}
 };
 /* 운동 종류: big 큰 복합 운동, acc 보조 복합 운동, iso 고립 운동 */
-const exKind=n=>/스쿼트|데드리프트|레그 프레스/.test(n)&&!/맨몸|고블릿/.test(n)||/바벨|스미스/.test(n)&&/벤치프레스|오버헤드 프레스|숄더프레스|로우/.test(n)?'big':/스쿼트|런지|힙 쓰러스트|벤치프레스|덤벨 프레스|체스트 프레스|푸시업|숄더프레스|오버헤드 프레스|풀업|랫풀|로우|JM/.test(n)?'acc':'iso';
+const exKind=n=>/스쿼트|데드리프트|레그 프레스|랙 풀|굿모닝/.test(n)&&!/맨몸|고블릿|박스|불가리안|싱글 레그/.test(n)||/바벨|스미스/.test(n)&&/벤치프레스|오버헤드 프레스|숄더프레스|로우/.test(n)?'big':/스쿼트|런지|스텝업|힙 쓰러스트|데드리프트|벤치프레스|덤벨 프레스|체스트 프레스|푸시업|숄더프레스|오버헤드 프레스|아놀드 프레스|랜드마인 프레스|풀업|친업|랫풀|로우|JM/.test(n)||/딥스/.test(n)&&!/벤치 딥스/.test(n)?'acc':'iso';
 
 /* ===== 기록 계산 ===== */
 const cmpD=(a,b)=>a.date<b.date?1:a.date>b.date?-1:b.id-a.id;
@@ -867,7 +1013,7 @@ function vRted(p){
 <div class="days">${[1,2,3,4,5,6,0].map(x=>`<button data-a="rtg" data-p="${x}" class="${x===g?'on':''} ${x===new Date().getDay()?'t':''}">${DAYS[x]}${rtDay(x).i.length?'':'<br><span style="font-size:10px">휴식</span>'}</button>`).join('')}</div>
 <div class="card"><label for="rtf" style="margin-top:0">${DAYS[g]}요일 이름</label><input id="rtf" data-c="rtf" value="${esc(d.f)}" placeholder="${L.length?'예: 가슴 + 삼두':'쉬는 날'}" autocomplete="off">
 ${sec(`운동 ${L.length}개`,L.length?`<button class="lnk" style="color:var(--wn)" data-a="rtrest">쉬는 날로 만들기</button>`:'')}
-${L.length?L.map((n,i)=>`<div class="item" style="gap:8px">${thumb(n,'s')}<div class="sp"><b>${esc(n)}</b><div class="mu" style="font-size:12px">${esc(descFor(g,n))}${okEq(n,ST.equip||EQ_ALL)?'':' · <span style="color:var(--wn)">가진 기구로 어려워요</span>'}</div></div>
+${L.length?L.map((n,i)=>`<div class="item" style="gap:8px">${thumb(n,'s')}<div class="sp"><b>${esc(n)}</b><div class="mu" style="font-size:12px">${esc(descFor(g,n))}${okEq(n,ST.equip||EQ_ALL)?'':' · <span style="color:var(--wn)">가진 기구로 어려워요</span>'}${injOf(n,ST.pain)==='X'?' · <span style="color:var(--wn)">아픈 부위에 무리가 가요</span>':''}</div></div>
 <button class="ib" data-a="rtmv" data-p="${i}|-1" aria-label="위로" ${i?'':'disabled style="opacity:.3"'}>▲</button><button class="ib" data-a="rtmv" data-p="${i}|1" aria-label="아래로" ${i<L.length-1?'':'disabled style="opacity:.3"'}>▼</button><button class="x" data-a="rtdel" data-p="${i}" aria-label="${esc(n)} 빼기">✕</button></div>`).join(''):'<div class="mu" style="padding:8px 0">쉬는 날이에요. 운동을 넣으면 운동하는 날이 돼요.</div>'}
 <button class="btn sub" data-a="rtadd" style="margin-top:8px">+ 운동 넣기</button></div>
 ${rtVolCard(r)}${sec('기본 루틴')}<div class="card"><div class="mu" style="font-size:14px">내 정보(${rtBasis()})에 맞춰 요일별 운동을 다시 골라요. 지금 루틴은 바뀌어요.</div>
@@ -887,7 +1033,7 @@ function rtAddHtml(){
   const L=rtDay(RTG).i,q=RTQ.trim().toLowerCase(),eq=ST.equip||EQ_ALL;
   const all=Object.values(CAT).filter(c=>!L.includes(c.n)&&(!q||c.n.toLowerCase().includes(q)));
   const gs=['가슴','등','어깨','팔','복근','하체','기타'];
-  const list=gs.map(gr=>{const a=all.filter(c=>(c.g||'기타')===gr).sort((x,y)=>(okEq(y.n,eq)-okEq(x.n,eq))||x.n.localeCompare(y.n,'ko'));return a.length?`<div class="mu" style="margin:12px 0 4px;font-weight:700">${gr}</div>`+a.map(c=>`<button class="item" data-a="rtpick" data-p="${esc(c.n)}">${thumb(c.n,'s')}<div class="sp"><b>${esc(c.n)}</b><div class="mu" style="font-size:12px">${esc(eqLabel(c.n)||'맨몸')}${okEq(c.n,eq)?'':' · 가진 기구로 어려워요'}</div></div>＋</button>`).join(''):''}).join('');
+  const list=gs.map(gr=>{const a=all.filter(c=>(c.g||'기타')===gr).sort((x,y)=>(okEq(y.n,eq)-okEq(x.n,eq))||(TIER_N[tierOf(x.n)]??4)-(TIER_N[tierOf(y.n)]??4)||x.n.localeCompare(y.n,'ko'));return a.length?`<div class="mu" style="margin:12px 0 4px;font-weight:700">${gr}</div>`+a.map(c=>`<button class="item" data-a="rtpick" data-p="${esc(c.n)}">${thumb(c.n,'s')}<div class="sp"><b>${esc(c.n)}</b><div class="mu" style="font-size:12px">${EXI[c.n]?esc(EXI[c.n].tier+'티어 · '+EXI[c.n].diff+'급 · '):''}${esc(eqLabel(c.n)||'맨몸')}${okEq(c.n,eq)?'':' · 가진 기구로 어려워요'}${injOf(c.n,ST.pain)==='X'?' · 아픈 부위에 무리':''}</div></div>＋</button>`).join(''):''}).join('');
   return `<div class="h2">${DAYS[RTG]}요일에 운동 넣기</div><input id="rtq" data-i="rtq" value="${esc(RTQ)}" placeholder="운동 이름 검색" autocomplete="off" style="margin-top:10px">
 <div id="rtql">${list||'<div class="mu" style="padding:10px 0">맞는 운동이 없어요. 운동 탭의 \'+ 운동 추가\'로 새 운동을 만들 수 있어요.</div>'}</div>
 <button class="btn ghost" data-a="shx">닫기</button>`;
@@ -1060,8 +1206,9 @@ let SUBSEL=0;
 function subCands(){
   const e=SS.ex[SS.idx],c=CAT[e.n]||{},used=new Set(SS.ex.map(x=>x.n));
   const dis=String(ST.dislike).split(/[,，]/).map(s=>s.trim()).filter(Boolean);
-  return Object.values(CAT).filter(x=>x.n!==e.n&&c.g&&x.g===c.g&&!used.has(x.n)&&okEq(x.n,eqNow())&&!dis.some(d=>x.n.includes(d)))
-    .sort((a,b)=>(b.p===c.p)-(a.p===c.p)||logCount(b.n)-logCount(a.n)).slice(0,3);
+  const alts=(EXI[e.n]||{}).alts||[],sub=(EXI[e.n]||{}).sub,ai=n=>{const i=alts.indexOf(n);return i<0?99:i};
+  return Object.values(CAT).filter(x=>x.n!==e.n&&c.g&&x.g===c.g&&!used.has(x.n)&&okEq(x.n,eqNow())&&injOf(x.n,ST.pain)!=='X'&&!dis.some(d=>x.n.includes(d)))
+    .sort((a,b)=>ai(a.n)-ai(b.n)||(b.p===c.p)-(a.p===c.p)||(sub&&((EXI[b.n]||{}).sub===sub)-((EXI[a.n]||{}).sub===sub))||(TIER_N[tierOf(a.n)]??4)-(TIER_N[tierOf(b.n)]??4)||logCount(b.n)-logCount(a.n)).slice(0,3);
 }
 function vSub(){
   if(!SS||SS.fin)return vHome();
