@@ -986,7 +986,7 @@ function vHome(){
   if(!hasLog&&!SS){
     if(ST.al.plan&&!rest&&nm>=pm[0]*60+pm[1])ban=`운동 예정 시간(${ST.al.planTime})이 지났어요. 오늘 루틴을 시작해보세요.`;
   }
-  const act=SS?(SS.fin?`<button class="btn" data-a="resume">리뷰 남기기</button>`:`<button class="btn" data-a="resume">운동 이어하기</button>`):rest?`<button class="btn sub" data-a="tab" data-p="ex">운동 골라서 추가하기</button>`:`<button class="btn" data-a="start" data-p="${g}">운동 시작하기</button>`;
+  const act=SS?(SS.fin?`<button class="btn" data-a="resume">리뷰 남기기</button>`:`<button class="btn" data-a="resume">운동 이어하기</button>`):rest?`<button class="btn sub" data-a="go" data-p="exl">운동 골라서 추가하기</button>`:`<button class="btn" data-a="start" data-p="${g}">운동 시작하기</button>`;
   const rec=[],seen=new Set();
   logs.slice().sort(cmpD).forEach(l=>{if(!seen.has(l.ex)&&rec.length<3){seen.add(l.ex);rec.push(exOn(l.ex,l.date))}});
   return `<div class="row" style="padding:4px 0 6px"><div class="sp"><div class="h1">안녕하세요${ST.name?', '+esc(ST.name)+'님':''} 👋</div><div class="mu">오늘도 더 나은 나를 위해!</div></div><button class="ib" data-a="go" data-p="alarm" aria-label="알림 설정">${ic('bell')}</button></div>
@@ -1003,13 +1003,14 @@ ${rec.length?rec.map(x=>`<div class="item">${thumb(x.ex,'s')}<div class="sp"><b>
 }
 
 /* ===== 루틴 편집 ===== */
-let RTG=1,RTQ='';
+let RTG=new Date().getDay(),RTQ='';
 function rtBasis(){const P=ST;return `주 ${esc(P.perWeek||3)}회 · ${esc(P.mins||60)}분 · ${esc(P.place||'헬스장')}${(P.pain||[]).length?' · 조심할 부위: '+esc(P.pain.join(', ')):''}`}
 function vRted(p){
   if(p.g!=null){RTG=+p.g;p.g=null}
   const r=routine(),g=RTG,d=rtDay(g),L=d.i;
   const info=r.auto?`지금은 <b>내 정보(${rtBasis()})</b>에 맞춰 고른 기본 루틴이에요. 고치면 내 루틴으로 저장돼요.`:r.lg?'예전부터 쓰던 루틴이에요. 고친 내용은 바로 저장돼요.':'내가 만든 루틴이에요. 고친 내용은 바로 저장돼요.';
-  return hdr('루틴 편집')+`<div class="card mu" style="font-size:14px">${info}</div>
+  const top=cur().v==='ex'?`<div class="row" style="margin-bottom:10px"><div class="h1 sp" style="margin:0">루틴</div><button class="btn sm" data-a="go" data-p="exl">운동 목록</button></div>`:hdr('루틴 편집');
+  return top+`<div class="card mu" style="font-size:14px">${info}</div>
 <div class="days">${[1,2,3,4,5,6,0].map(x=>`<button data-a="rtg" data-p="${x}" class="${x===g?'on':''} ${x===new Date().getDay()?'t':''}">${DAYS[x]}${rtDay(x).i.length?'':'<br><span style="font-size:10px">휴식</span>'}</button>`).join('')}</div>
 <div class="card"><label for="rtf" style="margin-top:0">${DAYS[g]}요일 이름</label><input id="rtf" data-c="rtf" value="${esc(d.f)}" placeholder="${L.length?'예: 가슴 + 삼두':'쉬는 날'}" autocomplete="off">
 ${sec(`운동 ${L.length}개`,L.length?`<button class="lnk" style="color:var(--wn)" data-a="rtrest">쉬는 날로 만들기</button>`:'')}
@@ -1035,7 +1036,7 @@ function rtAddHtml(){
   const gs=['가슴','등','어깨','팔','복근','하체','기타'];
   const list=gs.map(gr=>{const a=all.filter(c=>(c.g||'기타')===gr).sort((x,y)=>(okEq(y.n,eq)-okEq(x.n,eq))||(TIER_N[tierOf(x.n)]??4)-(TIER_N[tierOf(y.n)]??4)||x.n.localeCompare(y.n,'ko'));return a.length?`<div class="mu" style="margin:12px 0 4px;font-weight:700">${gr}</div>`+a.map(c=>`<button class="item" data-a="rtpick" data-p="${esc(c.n)}">${thumb(c.n,'s')}<div class="sp"><b>${esc(c.n)}</b><div class="mu" style="font-size:12px">${EXI[c.n]?esc(EXI[c.n].tier+'티어 · '+EXI[c.n].diff+'급 · '):''}${esc(eqLabel(c.n)||'맨몸')}${okEq(c.n,eq)?'':' · 가진 기구로 어려워요'}${injOf(c.n,ST.pain)==='X'?' · 아픈 부위에 무리':''}</div></div>＋</button>`).join(''):''}).join('');
   return `<div class="h2">${DAYS[RTG]}요일에 운동 넣기</div><input id="rtq" data-i="rtq" value="${esc(RTQ)}" placeholder="운동 이름 검색" autocomplete="off" style="margin-top:10px">
-<div id="rtql">${list||'<div class="mu" style="padding:10px 0">맞는 운동이 없어요. 루틴 탭의 \'+ 운동 추가\'로 새 운동을 만들 수 있어요.</div>'}</div>
+<div id="rtql">${list||'<div class="mu" style="padding:10px 0">맞는 운동이 없어요. 루틴 탭 \'운동 목록\'의 \'+ 운동 추가\'로 새 운동을 만들 수 있어요.</div>'}</div>
 <button class="btn ghost" data-a="shx">닫기</button>`;
 }
 function rtMut(f){const r=rtEdit();f(r.d[RTG],r);rtSave(r);render()}
@@ -1053,7 +1054,7 @@ function exList(){
   return (rec.length?sec(`${DAYS[VD]}요일 루틴 운동`)+rec.map(row).join(''):'')+(rest.length?sec('전체 운동')+rest.map(row).join(''):'');
 }
 function vEx(){
-  return `<div class="row" style="margin-bottom:10px"><div class="h1 sp" style="margin:0">루틴</div><button class="btn sm" data-a="cnew">+ 운동 추가</button></div>
+  return hdr('운동 목록',`<button class="btn sm" data-a="cnew">+ 운동 추가</button>`)+`
 <input id="exq" data-i="exq" placeholder="운동 검색하기" value="${esc(EXQ)}" autocomplete="off">
 <div class="chips" style="margin-top:10px">${['전체',...groups()].map(g=>`<button class="chip ${g===EXG?'on':''}" data-a="exg" data-p="${g}">${g}</button>`).join('')}</div>
 <div id="exl">${exList()}</div>`;
@@ -2007,7 +2008,7 @@ async function saveFile(blob,name){
 }
 
 /* ===== 렌더 ===== */
-const V={rted:vRted,prof:vProf,welcome:vWelcome,weight:vWeight,terms:vTerms,home:vHome,ex:vEx,log:vLog,rv:vRv,my:vMy,detail:vDetail,sess:vSess,sub:vSub,review:vReview,env:vEnv,alarm:vAlarm,rir:vRir};
+const V={rted:vRted,prof:vProf,welcome:vWelcome,weight:vWeight,terms:vTerms,home:vHome,ex:vRted,exl:vEx,log:vLog,rv:vRv,my:vMy,detail:vDetail,sess:vSess,sub:vSub,review:vReview,env:vEnv,alarm:vAlarm,rir:vRir};
 $('#tb nav').innerHTML=[['home','홈'],['ex','루틴'],['log','기록'],['rv','리뷰'],['my','MY']].map(t=>`<button data-a="tab" data-p="${t[0]}">${ic(t[0])}${t[1]}</button>`).join('');
 function render(){
   if(!onboarded()&&!AUTH&&cur().v!=='terms'&&cur().v!=='welcome')stack=[{v:'welcome',p:{}}];
