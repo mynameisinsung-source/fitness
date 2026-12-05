@@ -1,4 +1,5 @@
 /* 렌더 · 버튼 동작 · 시작 */
+migrate();buildCat(); // 옛 이름 기록 정리 (모든 파일을 불러온 뒤라 동기화 표시도 같이 돼요)
 /* ===== 렌더 ===== */
 const V={rted:vRted,prof:vProf,welcome:vWelcome,weight:vWeight,terms:vTerms,home:vHome,ex:vRted,exl:vEx,log:vLog,rv:vRv,my:vMy,detail:vDetail,sess:vSess,sub:vSub,review:vReview,env:vEnv,alarm:vAlarm,rir:vRir};
 $('#tb nav').innerHTML=[['home','홈'],['ex','루틴'],['log','기록'],['rv','피드백'],['my','MY']].map(t=>`<button data-a="tab" data-p="${t[0]}">${ic(t[0])}${t[1]}</button>`).join('');
@@ -31,7 +32,7 @@ rtpick:p=>{rtMut(d=>{if(!d.i.includes(p))d.i.push(p);if(!d.f)d.f=DAYS[RTG]+'요�
 rtauto:(p,b)=>{if(!armed(b,'한 번 더 누르면 바꿔요'))return;
   if(logsLegacy())rtSave(rtTemplate());else{ST.rt=null;saveST();buildCat();planNotifSync()}
   render();toast('내 정보에 맞는 기본 루틴으로 바꿨어요')},
-rtold:(p,b)=>{if(!armed(b,'한 번 더 누르면 되돌려요'))return;ST.rt=null;saveST();buildCat();planNotifSync();render();toast('예전 루틴으로 되돌렸어요')},
+rtold:(p,b)=>{if(!armed(b,'한 번 더 누르면 되돌려요'))return;rtSave(rtOld());render();toast('예전 루틴으로 되돌렸어요')},
 start:p=>startSession(+p),
 resume:()=>{if(SS&&SS.fin)go('review');else go('sess')},
 exg:p=>{EXG=p;render()},
@@ -232,7 +233,7 @@ $('#bkfile').onchange=async()=>{
       if(extra.reviews&&typeof extra.reviews==='object')Object.keys(extra.reviews).forEach(d=>{if(!RV[d])RV[d]=extra.reviews[d]});
       if(extra.settings&&typeof extra.settings==='object'){ST=Object.assign(ST,extra.settings);ST.al=Object.assign({},AL0,ST.al||{});buildCat()}
     }
-    sv(K_LOG,logs);sv(K_RV,RV);saveST();render();toast(n+'건 불러왔어요');
+    migrate();sv(K_LOG,logs);sv(K_RV,RV);saveST();render();toast(n+'건 불러왔어요');
   }catch(e){toast('백업 파일 형식이 올바르지 않아요')}
 };
 document.addEventListener('click',e=>{

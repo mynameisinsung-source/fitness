@@ -1,39 +1,8 @@
 /* 운동 카탈로그 · 루틴 · 처방 규칙 · 기록 계산 · 리뷰 규칙 */
 /* ===== 운동 카탈로그 ===== */
-/* 운동별 기구. 사전(EXD)·LIBX에 있는 운동은 거기서 채워요. 여기엔 예전 루틴에만 있는 이름만 남겨요 */
-const EQR={
-'덤벨 리어델트 플라이':'덤벨','스미스머신 바벨로우':'스미스 머신','벤치프레스(스미스)':'스미스 머신','덤벨 플라이 또는 케이블 플라이':'덤벨+벤치|케이블','시티드 덤벨 또는 스미스 숄더프레스':'덤벨+벤치|스미스 머신','리어델트 플라이 또는 페이스 풀':'덤벨|케이블|밴드','JM 프레스 또는 케이블 푸시다운':'바벨+벤치|스미스 머신|케이블'};
-/* 기본 루틴 템플릿용으로 더한 운동 [이름, 기구, 세트, 추천 세트, 주 자극, 보조 자극, 그림 id] */
-const LIBX=[
-['바벨 백 스쿼트','바벨',3,'3세트 × 6~10회 · RIR 2',['quads','glutes'],['adductors','hamstrings','lower-back']],
-['레그 프레스','머신',3,'3세트 × 10~12회 · RIR 2',['quads','glutes'],['hamstrings']],
-['고블릿 스쿼트','덤벨',3,'3세트 × 10~15회 · RIR 2',['quads','glutes'],['abs']],
-['맨몸 스쿼트','',3,'3세트 × 15~20회',['quads','glutes'],['hamstrings']],
-['루마니안 데드리프트','바벨|덤벨',3,'3세트 × 8~10회 · RIR 2 · 허리를 곧게',['hamstrings','glutes'],['lower-back']],
-['힙 쓰러스트','바벨+벤치|덤벨+벤치',3,'3세트 × 10~12회 · RIR 2',['glutes'],['hamstrings']],
-['글루트 브릿지','',3,'3세트 × 15~20회',['glutes'],['hamstrings']],
-['런지','',3,'3세트 × 다리별 10~12회 · 덤벨을 들면 더 힘들어요',['quads','glutes'],['hamstrings','adductors']],
-['레그 컬','머신',3,'3세트 × 10~15회 · RIR 1~2',['hamstrings'],['calves']],
-['레그 익스텐션','머신',3,'3세트 × 12~15회 · RIR 1~2',['quads'],[]],
-['카프 레이즈','',3,'3세트 × 15~20회',['calves'],[]],
-['바벨 벤치프레스','바벨+벤치',3,'3세트 × 6~10회 · RIR 2',['chest'],['front-deltoids','triceps'],'0078'],
-['덤벨 벤치프레스','덤벨+벤치',3,'3세트 × 8~12회 · RIR 2',['chest'],['front-deltoids','triceps']],
-['체스트 프레스 머신','머신',3,'3세트 × 10~12회 · RIR 2',['chest'],['front-deltoids','triceps']],
-['푸시업','',3,'3세트 × 할 수 있는 만큼 (힘들면 무릎 대고)',['chest','triceps'],['front-deltoids','abs']],
-['바벨 오버헤드 프레스','바벨',3,'3세트 × 6~10회 · RIR 2',['front-deltoids'],['triceps','trapezius']],
-['덤벨 숄더프레스','덤벨',3,'3세트 × 8~12회 · RIR 2',['front-deltoids'],['triceps','trapezius'],'0038'],
-['원암 덤벨 로우','덤벨',3,'3세트 × 팔별 10~12회 · RIR 2',['upper-back','trapezius'],['biceps','back-deltoids']],
-['밴드 로우','밴드',3,'3세트 × 15~20회',['upper-back'],['biceps','back-deltoids']],
-['덤벨 컬','덤벨',3,'3세트 × 10~12회',['biceps'],['forearm']],
-['바벨 컬','바벨',3,'3세트 × 8~12회',['biceps'],['forearm']],
-['덤벨 오버헤드 익스텐션','덤벨',3,'3세트 × 10~12회',['triceps'],[]],
-['밴드 푸시다운','밴드',3,'3세트 × 15~20회',['triceps'],[]],
-['플랭크','',3,'3세트 × 30~60초',['abs'],['obliques']],
-['크런치','',3,'3세트 × 15~20회',['abs'],['obliques']]];
-LIBX.forEach(x=>{EQR[x[0]]=x[1];if(x[6])EXMAP[x[0]]=x[6]});
+/* 운동별 기구: 사전(EXD)과 직접 추가한 운동에서 채워요 */
+const EQR={};
 const EXI={};EXD.forEach(x=>{const inj={};(x[6].match(/[가-힣]+[X△]/g)||[]).forEach(t=>inj[t.slice(0,-1)]=t.slice(-1));EXI[x[0]]={n:x[0],part:x[1],sub:x[2],tier:x[3],fat:x[4],diff:x[5],inj,eq:x[7],alts:x[8],mus:[x[9],x[10]]};EQR[x[0]]=x[7]});
-/* 그림이 같은 운동은 같은 그림을 써요 */
-[['스미스 머신 벤치프레스','0078'],['스미스 머신 로우','0026'],['덤벨 플라이','0056'],['인클라인 덤벨 컬','0214'],['클로즈그립 랫풀다운','0096'],['어시스트 풀업','0087'],['친업','0087']].forEach(([n,id])=>{if(!EXMAP[n])EXMAP[n]=id});
 const TIER_N={S:0,A:1,B:2,C:3},DIFF_N={'초':1,'중':2,'상':3};
 const tierOf=n=>EXI[n]?EXI[n].tier:'';
 /* 아픈 부위 기준: X 빼기, △ 조심(세트 줄이고 RIR 1 더 남기기). 사전에 없는 운동은 예전 규칙(PAIN_AVOID)에 걸리면 X */
@@ -46,15 +15,9 @@ const PRULES=[['복근',/레그 레이즈|플랭크|크런치/],['하체',/스�
 const partOf=n=>{const r=PRULES.find(q=>q[1].test(n));return r?r[0]:''};
 const grp=n=>{const p=partOf(n);return p==='이두'||p==='삼두'?'팔':p};
 const CAT={};
-const BUILTIN=new Set(LIBX.map(x=>x[0]).concat(EXD.map(x=>x[0])));[1,2,3,4,5,6,0].forEach(g=>RT0[g].i.forEach(x=>BUILTIN.add(x[0])));
-/* 예전 루틴 운동의 추천 세트 문구에는 개발자 본인의 중량(예: 50kg)이 들어 있어서, 예전 루틴을 쓰는 사람에게만 그대로 보여주고 다른 사람에게는 중량을 뺀 문구를 보여줘요 */
-const genDesc=d=>String(d||'').replace(/^[\d.~]+kg( 기준)? · /,'').replace(/ · \d+회 달성 시 [\d.~]+kg$/,'').replace(/ · [^·]*kg[^·]*$/,'').replace(' · 월요일보다 가볍게','');
+const BUILTIN=new Set(EXD.map(x=>x[0]).concat(Object.keys(EX_ALIAS)));
 function buildCat(){
   Object.keys(CAT).forEach(k=>delete CAT[k]);
-  const lg=rtLegacy();
-  [1,2,3,4,5,6,0].forEach(g=>RT0[g].i.forEach(x=>{if(!CAT[x[0]])CAT[x[0]]=lg?{n:x[0],kg:x[1],sets:x[2],desc:x[3]}:{n:x[0],kg:'',sets:x[2],desc:genDesc(x[3])}}));
-  LIBX.forEach(x=>{CAT[x[0]]={n:x[0],kg:'',sets:x[2],desc:x[3],mus:[x[4],x[5]]}});
-  Object.values(CAT).forEach(c=>{c.p=partOf(c.n);c.g=grp(c.n)});
   EXD.forEach(x=>{const e=EXI[x[0]],c=CAT[x[0]]||(CAT[x[0]]={n:x[0],kg:'',sets:3,desc:''});c.mus=e.mus;c.g=e.part;c.p=e.part==='팔'?(/삼두/.test(e.sub)?'삼두':/이두|상완근/.test(e.sub)?'이두':'팔'):e.part;c.tier=e.tier});
   (ST.custom||[]).forEach(x=>{if(!x||!x.n||BUILTIN.has(x.n))return;CAT[x.n]={n:x.n,kg:x.kg===''?'':num(x.kg),sets:num(x.sets)||3,desc:x.desc||'',p:x.g||'기타',g:x.g||'기타',mus:x.mus||[[],[]],custom:true};EQR[x.n]=x.eq||''});
 }
@@ -63,12 +26,6 @@ function buildCat(){
    ST.rt = {lg, d:{0~6:{f:제목, m:메모, i:[운동 이름]}}} — 사용자가 루틴을 고치거나 템플릿을 고르면 저장돼요.
    ST.rt가 없으면: 이 버전 전부터 예전 고정 루틴으로 기록한 사람은 예전 루틴, 아니면 프로필 답(주 횟수·시간·기구·통증)으로 고른 기본 루틴을 보여줘요.
    (저장하지 않고 그때그때 계산해요. 새 기기에서 동기화 전에 설정을 덮어쓰지 않게) */
-const RT_CUT='2026-12-04';
-const RT0N=new Set();[1,2,3,4,5,6,0].forEach(g=>RT0[g].i.forEach(x=>RT0N.add(x[0])));
-let lgC={n:-1,v:false};
-function logsLegacy(){if(lgC.n!==logs.length)lgC={n:logs.length,v:logs.some(l=>l.date<RT_CUT&&RT0N.has(l.ex))};return lgC.v}
-const rtLegacy=()=>ST.rt&&ST.rt.d?!!ST.rt.lg:logsLegacy();
-function rtLegacyBase(){const d={};[0,1,2,3,4,5,6].forEach(g=>{d[g]={f:RT0[g].f,m:RT0[g].m||'',i:RT0[g].i.map(x=>x[0])}});return{lg:1,d}}
 /* 규칙 기반 기본 루틴: 슬롯마다 후보를 앞에서부터 보고, 가진 기구로 할 수 있고 아프거나 싫은 운동이 아닌 첫 운동을 골라요 */
 const PAIN_AVOID={'목':/오버헤드 프레스|숄더프레스/,'어깨':/오버헤드 프레스|숄더프레스|JM|풀오버|바벨 벤치프레스|풀업/,'팔꿈치':/JM|삼두|덤벨 오버헤드 익스텐션|바벨 컬/,'손목':/바벨 컬|푸시업|JM/,'허리':/바벨 백 스쿼트|루마니안|바벨 로우|바벨 오버헤드/,'무릎':/스쿼트|런지|레그 익스텐션|레그 프레스/,'발목':/런지|카프|스쿼트/};
 /* 슬롯마다 후보를 운동 사전의 티어 순서(S → A → B → C)로 적어 뒀어요. 앞에서부터 기구·부상·난이도·피로도 조건에 맞는 첫 운동을 골라요 */
@@ -155,7 +112,7 @@ function rxFor(n,P,sets){
 }
 const rxTxt=x=>`${x.s}세트 × ${/초$/.test(x.r)?x.r:x.r+'회'} · RIR ${x.rir} · 휴식 ${fmtSec(x.rest)}${x.c?' · 아픈 부위 조심':''}`;
 const descFor=(g,n)=>{const x=dayRx(g,n);return x?rxTxt(x):((CAT[n]||{}).desc||'')};
-const dayRx=(g,n)=>{const d=rtDay(g),x=d.p&&d.p[n];if(x)return x;return rtLegacy()?null:rxFor(n,ST,(CAT[n]&&CAT[n].custom&&CAT[n].sets)||null)};
+const dayRx=(g,n)=>{const d=rtDay(g),x=d.p&&d.p[n];if(x)return x;return rxFor(n,ST,(CAT[n]&&CAT[n].custom&&CAT[n].sets)||null)};
 const exTime=x=>x.s*(x.rest+RT_RULES.setWork)+RT_RULES.exSetup;
 const dayTime=(names,p)=>RT_RULES.warmup+names.reduce((a,n)=>a+exTime(p[n]),0);
 /* 주간 세트 수 집계 */
@@ -185,7 +142,7 @@ function rtTemplate(P){
   });
   /* 부위별 주간 목표(범위 아래쪽~가운데)에 모자란 만큼 세트를 더해요. 시간 안에서, 운동당 최대 세트까지만 */
   const tgt=vgTarget(P),aim=g=>Math.round((tgt[g][0]+tgt[g][1])/2);
-  const r={lg:0,auto:1,d};
+  const r={auto:1,d};
   for(let guard=0;guard<200;guard++){
     const v=weekVol(r),need=Object.keys(tgt).filter(g=>v[g]<aim(g)).sort((a,b)=>(v[a]/aim(a))-(v[b]/aim(b)));
     let done=false;
@@ -201,7 +158,7 @@ function rtTemplate(P){
 }
 function routine(){
   if(ST.rt&&ST.rt.d)return ST.rt;
-  const r=rtLegacy()?rtLegacyBase():rtTemplate();
+  const r=rtTemplate();
   (ST.custom||[]).forEach(x=>(x&&x.days||[]).forEach(g=>{const day=r.d[g];if(day&&!day.i.includes(x.n))day.i.push(x.n)})); // 예전 버전에서 운동 추가할 때 고른 요일
   return r;
 }
@@ -209,8 +166,8 @@ const rtDay=g=>routine().d[g]||{f:'',m:'',i:[],p:{}};
 const dayTitle=g=>{const x=rtDay(g);return x.f||(x.i.length?DAYS[g]+'요일 운동':'쉬는 날')};
 const daysOf=n=>[1,2,3,4,5,6,0].filter(g=>rtDay(g).i.includes(n));
 /* 루틴을 고치기 시작하면 지금 보이는 루틴을 그대로 저장해요 */
-function rtSave(r){ST.rt=JSON.parse(JSON.stringify({lg:r.lg?1:0,d:r.d}));saveST();buildCat();if(typeof planNotifSync==='function')planNotifSync()}
-const rtEdit=()=>{const r=routine();return JSON.parse(JSON.stringify({lg:r.lg?1:0,d:r.d}))};
+function rtSave(r){ST.rt=JSON.parse(JSON.stringify({d:r.d}));saveST();buildCat();if(typeof planNotifSync==='function')planNotifSync()}
+const rtEdit=()=>JSON.parse(JSON.stringify({d:routine().d}));
 buildCat();
 const groups=()=>['가슴','등','어깨','팔','복근','하체','기타'].filter(g=>Object.values(CAT).some(c=>c.g===g));
 const eqNow=()=>ST.todayEquip&&ST.todayEquip.date===today()?ST.todayEquip.list:ST.equip;

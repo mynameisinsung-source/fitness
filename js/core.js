@@ -17,7 +17,7 @@ const sv=(k,v)=>{try{if(typeof syncStamp==='function')syncStamp(k,v);localStorag
 const armed=(b,t)=>b.dataset.arm==='1'||(b.dataset.arm='1',b.textContent=t,false);
 let tT=0;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('show'),2000)}
-const APP_VERSION='2.19.0';
+const APP_VERSION='2.20.0';
 const K_KEY='gemini-api-key';
 const K_THEME='workout-theme';
 const ps=p=>document.documentElement.dataset.theme==='light'?p.replace('pose/','pose-light/'):p;

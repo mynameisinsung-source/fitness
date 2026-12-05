@@ -81,10 +81,11 @@ function mergeData(r){
 }
 function applyLocal(m){
   logs=m.logs;RV=m.reviews;DEL=m.del;WT=m.weights||WT;try{localStorage.setItem(K_WT,JSON.stringify(WT))}catch(e){}
-  ST=Object.assign(ST,m.settings);ST.al=Object.assign({},AL0,ST.al||{});buildCat();
+  ST=Object.assign(ST,m.settings);ST.al=Object.assign({},AL0,ST.al||{});
   SNAP=new Map(logs.map(l=>[l.id,lj(l)]));
   RSNAP=Object.fromEntries(Object.entries(RV).map(([d,r])=>[d,JSON.stringify(Object.assign({},r,{u:0}))]));
   try{localStorage.setItem(K_LOG,JSON.stringify(logs));localStorage.setItem(K_RV,JSON.stringify(RV));localStorage.setItem(K_ST,JSON.stringify(ST));localStorage.setItem(K_DEL,JSON.stringify(DEL))}catch(e){}
+  migrate();buildCat(); // 다른 기기에서 온 옛 이름 기록도 바꿔요
 }
 /* 키 순서와 상관없이 같은 내용이면 같은 문자열 → 짧은 해시. 바뀐 달만 다시 저장하려고 써요 */
 const stableStr=x=>Array.isArray(x)?'['+x.map(stableStr).join(',')+']':x&&typeof x==='object'?'{'+Object.keys(x).sort().filter(k=>x[k]!==undefined).map(k=>JSON.stringify(k)+':'+stableStr(x[k])).join(',')+'}':JSON.stringify(x===undefined?null:x);
