@@ -33,7 +33,7 @@ Claude 아티팩트로 쓰던 운동 기록을 웹 앱(PWA)과 안드로이드 �
 ## 업데이트할 때
 
 1. `CHANGELOG.md` 맨 위에 `## v2.3.2 (날짜)` 칸을 만들고 바뀐 점을 적어요. 이 내용이 릴리스 설명에 들어가요.
-2. `index.html`의 `APP_VERSION`(예: `2.3.2`)과 `sw.js`의 `VERSION`(예: `v2.3.2`)을 올려요.
+2. `js/core.js`의 `APP_VERSION`(예: `2.3.2`)과 `sw.js`의 `VERSION`(예: `v2.3.2`)을 올려요.
 3. 푸시하면 GitHub Actions가 APK를 만들어 **"운동 기록 v2.3.2"** 릴리스로 올려요. 릴리스 설명에는 PC 웹 주소도 같이 들어가요.
 4. 버전을 안 올리고 다시 푸시하면 같은 버전 릴리스의 APK만 새로 바뀌어요.
 
@@ -41,7 +41,19 @@ Claude 아티팩트로 쓰던 운동 기록을 웹 앱(PWA)과 안드로이드 �
 
 | 파일 | 역할 |
 |---|---|
-| `index.html` | 앱 전체 (화면, 로직, 루틴 데이터) |
+| `index.html` | 화면 뼈대. 아래 파일들을 순서대로 불러와요 |
+| `css/app.css` | 스타일 |
+| `data/exercises.js` | **운동 사전**(EXD)·동작 그림 연결(EXMAP·EXIMG)·옛 이름 별칭(EX_ALIAS). 운동을 고칠 때는 이 파일만 바꾸면 돼요 |
+| `data/body.js` | 근육 그림 좌표 |
+| `js/core.js` | 기본 도구·저장·앱 버전(`APP_VERSION`) |
+| `js/catalog.js` | 운동 카탈로그·기본 루틴·처방 규칙·기록 계산·리뷰 규칙 |
+| `js/figures.js` | 아이콘·근육 그림 |
+| `js/views-main.js` | 홈·루틴·운동·운동 진행·AI 코치·리뷰·기록 화면 |
+| `js/views-my.js` | MY·몸무게·약관·시트·운동 직접 추가 화면 |
+| `js/wger.js` | wger 운동 DB (AI 참고 자료) |
+| `js/notify.js` | 휴식 알림·오류 보고 |
+| `js/sync.js` | 구글 로그인·기기 간 동기화 |
+| `js/actions.js` | 렌더·버튼 동작·시작 |
 | `manifest.webmanifest` | 앱 이름·아이콘·전체화면 설정 |
 | `sw.js` | 오프라인 캐시 |
 | `vendor/jszip.min.js` | 백업 압축 (JSZip 3.10.1, MIT) |
