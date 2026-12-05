@@ -30,8 +30,8 @@ jobs:
       - name: Read app version
         id: ver
         run: |
-          # 앱 버전은 index.html 의 APP_VERSION 하나로 관리해요 (예: 2.3.1)
-          VER=$(grep -oP "const APP_VERSION='\K[0-9.]+" index.html)
+          # 앱 버전은 js/core.js 의 APP_VERSION 하나로 관리해요 (예: 2.3.1)
+          VER=$(grep -oP "const APP_VERSION='\K[0-9.]+" js/core.js)
           test -n "$VER"
           echo "version=$VER" >> "$GITHUB_OUTPUT"
           echo "앱 버전: $VER"
