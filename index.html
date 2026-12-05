@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>운동 기록</title>
-<meta name="description" content="요일별 루틴, 세트 진행, 기록 분석과 리뷰를 하는 운동 기록 앱">
+<meta name="description" content="요일별 루틴, 세트 진행, 기록 분석과 피드백를 하는 운동 기록 앱">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -21,7 +21,7 @@ document.documentElement.dataset.theme=t;})();
 <meta name="apple-mobile-web-app-title" content="운동 기록">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap">
 <style>
-/* 레이아웃: 하단 탭바 5개(홈·운동·기록·리뷰·MY) + 단일 열 카드. 다크 단일 테마, 초록 포인트 */
+/* 레이아웃: 하단 탭바 5개(홈·운동·기록·피드백·MY) + 단일 열 카드. 다크 단일 테마, 초록 포인트 */
 :root{--bg:#090d12;--sf:#111820;--sf2:#18212b;--bd:#232f3c;--tx:#edf2f6;--mu:#8997a7;--ac:#22d6a5;--act:#04150f;--acs:rgba(34,214,165,.14);--wn:#ff6b6b;--wns:rgba(255,107,107,.12);--bl:#8aa2ff;--bls:rgba(138,162,255,.13);--mc:#ff5a5f;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 /* 라이트 테마: MY → 화면 테마에서 바꿔요 */
 :root[data-theme="light"]{--bg:#f3f5f8;--sf:#ffffff;--sf2:#eef1f5;--bd:#d8dee6;--tx:#121821;--mu:#5d6878;--ac:#0fa57b;--act:#ffffff;--acs:rgba(15,165,123,.12);--wn:#d9363e;--wns:rgba(217,54,62,.08);--bl:#4263eb;--bls:rgba(66,99,235,.09);--mc:#ef3b42;color-scheme:light}
@@ -277,13 +277,14 @@ const ld=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?
 const sv=(k,v)=>{try{if(typeof syncStamp==='function')syncStamp(k,v);localStorage.setItem(k,JSON.stringify(v));if(typeof syncSoon==='function')syncSoon(k);return true}catch(e){toast('저장에 실패했어요. 백업으로 파일을 보관해두세요');return false}};
 let tT=0;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('show'),2000)}
-const APP_VERSION='2.13.0';
+const APP_VERSION='2.16.0';
 const K_KEY='gemini-api-key';
 const K_THEME='workout-theme';
 const ps=p=>document.documentElement.dataset.theme==='light'?p.replace('pose/','pose-light/'):p;
 const themeGet=()=>{try{return localStorage.getItem(K_THEME)||'dark'}catch(e){return 'dark'}};
+const themeDark=()=>{const t=themeGet();return t==='system'?!matchMedia('(prefers-color-scheme: light)').matches:t==='dark'};
 function themeApply(){
-  const t=themeGet(),r=t==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):t;
+  const r=themeDark()?'dark':'light';
   document.documentElement.dataset.theme=r;
   const m=document.querySelector('meta[name=theme-color]');if(m)m.content=r==='light'?'#f3f5f8':'#090d12';
 }
@@ -539,7 +540,7 @@ const DT={
  pull:['당기기 (등·이두)',['vpull','hpull','pullover','rear','bi','bi2','core']],
  legs:['하체 + 복근',['sq','hinge','lunge','curl','ext','calf','core']]};
 const WEEK={1:{3:'fa'},2:{1:'fa',4:'fb'},3:{1:'fa',3:'fb',5:'fc'},4:{1:'up',2:'lo',4:'up2',5:'lo2'},5:{1:'up',2:'lo',4:'push',5:'pull',6:'legs'},6:{1:'push',2:'pull',3:'legs',4:'push',5:'pull',6:'legs'}};
-/* ===== 루틴 규칙 (연구 근거) — 공용 기준 ROUTINE_RULES(아래 '운동 처방 공용 기준')를 리뷰 규칙과 같이 써요 =====
+/* ===== 루틴 규칙 (연구 근거) — 공용 기준 ROUTINE_RULES(아래 '운동 처방 공용 기준')를 피드백 규칙과 같이 써요 =====
    - 부위별 주간 직접 세트 수: 경력에 따라 처음~1년 6~10, 1~3년 10~16, 3년+ 12~20 (Schoenfeld 2017 용량-반응 메타분석)
    - 각 부위 주 2회 이상 (Schoenfeld 2016 빈도 메타분석)
    - 반복: 복합 6~10 · 보조 8~12 · 고립 12~20 (6~30회 범위 근비대 비슷, Schoenfeld 2017) / 감량·체력 목표는 조금 높게
@@ -642,7 +643,7 @@ const okEq=(n,list)=>{const r=EQR[n];if(!r)return true;return r.split('|').some(
 const eqLabel=n=>{const r=EQR[n];return r==null?'':r===''?'맨몸':r.split('|').map(a=>a.replace(/\+/g,'·')).join(' 또는 ')};
 const isDb=n=>/덤벨/.test(n)&&!/스미스/.test(n);
 
-/* ===== 운동 처방 공용 기준 (루틴·리뷰 공통) ===== */
+/* ===== 운동 처방 공용 기준 (루틴·피드백 공통) ===== */
 const ROUTINE_RULES={
   sets:{'처음이에요':[6,10],'1년 미만':[6,10],'1~3년':[10,16],'3년 이상':[12,20]},
   freq:2,
@@ -666,7 +667,7 @@ function prevOn(n,date){const ds=[...new Set(logs.filter(l=>l.ex===n&&l.date<dat
 function lastLog(n){const ds=[...new Set(logs.filter(l=>l.ex===n).map(l=>l.date))].sort();return ds.length?exOn(n,ds[ds.length-1]):null}
 const dayEx=date=>[...new Set(logs.filter(l=>l.date===date).map(l=>l.ex))].map(n=>exOn(n,date));
 const rirList=ss=>ss.map(s=>s.rir).filter(v=>v!==''&&v!=null&&!isNaN(parseFloat(v))).map(parseFloat);
-/* ===== 리뷰 규칙 (근거는 리뷰 화면 맨 아래 '분석 기준과 근거'에 있어요) =====
+/* ===== 피드백 규칙 (근거는 피드백 화면 맨 아래 '분석 기준과 근거'에 있어요) =====
    - 증량: 목표 반복 범위의 위쪽을 모든 세트에서 채우면 2~10% 증량 (ACSM 2009, 더블 프로그레션)
    - 강도: 선호 강도(ST.intensity)의 목표 RIR 기준. 근비대는 한계에 가까울수록 조금 유리, 근력은 RIR 범위가 넓어도 비슷 (Robinson 2024)
    - 휴식: 60초보다 짧으면 근비대에 불리, 90초 넘으면 차이가 작음 (Singer 2024). 길게 쉬는 건 문제 삼지 않아요
@@ -835,7 +836,8 @@ bell:'<path d="M6 16v-5a6 6 0 1 1 12 0v5l2 2H4zM10 21h4"/>',
 clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
 list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
 play:'<path d="M8 5l11 7-11 7z"/>',pause:'<path d="M8 5v14M16 5v14"/>',
-check:'<path d="M5 12l5 5 9-10"/>'};
+check:'<path d="M5 12l5 5 9-10"/>',
+sync:'<path d="M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3M18 3v4h-4M6 21v-4h4"/>'};
 const ic=n=>'<svg class="i" viewBox="0 0 24 24" aria-hidden="true">'+ICO[n]+'</svg>';
 const FRONT=new Set(['chest','front-deltoids','biceps','abs','obliques','forearm','quads','adductors']),LEGS=new Set(['quads','hamstrings','glutes','adductors','calves']);
 function figSide(pri,sec2){
@@ -986,7 +988,7 @@ function vHome(){
   if(!hasLog&&!SS){
     if(ST.al.plan&&!rest&&nm>=pm[0]*60+pm[1])ban=`운동 예정 시간(${ST.al.planTime})이 지났어요. 오늘 루틴을 시작해보세요.`;
   }
-  const act=SS?(SS.fin?`<button class="btn" data-a="resume">리뷰 남기기</button>`:`<button class="btn" data-a="resume">운동 이어하기</button>`):rest?`<button class="btn sub" data-a="go" data-p="exl">운동 골라서 추가하기</button>`:`<button class="btn" data-a="start" data-p="${g}">운동 시작하기</button>`;
+  const act=SS?(SS.fin?`<button class="btn" data-a="resume">피드백 남기기</button>`:`<button class="btn" data-a="resume">운동 이어하기</button>`):rest?`<button class="btn sub" data-a="go" data-p="exl">운동 골라서 추가하기</button>`:`<button class="btn" data-a="start" data-p="${g}">운동 시작하기</button>`;
   const rec=[],seen=new Set();
   logs.slice().sort(cmpD).forEach(l=>{if(!seen.has(l.ex)&&rec.length<3){seen.add(l.ex);rec.push(exOn(l.ex,l.date))}});
   return `<div class="row" style="padding:4px 0 6px"><div class="sp"><div class="h1">안녕하세요${ST.name?', '+esc(ST.name)+'님':''} 👋</div><div class="mu">오늘도 더 나은 나를 위해!</div></div><button class="ib" data-a="go" data-p="alarm" aria-label="알림 설정">${ic('bell')}</button></div>
@@ -1172,7 +1174,7 @@ setInterval(()=>{
   }
 },1000);
 
-/* ===== AI 코치 질문 (리뷰 화면 · 운동 중 공용) ===== */
+/* ===== AI 코치 질문 (피드백 화면 · 운동 중 공용) ===== */
 let SQ='';
 const SQ_PRESET=['다음 세트 무게를 어떻게 할까요?','이 운동 자세 팁 알려주세요','지금 자극이 잘 안 와요','통증이 있어요. 계속해도 될까요?'];
 function sqHtml(){
@@ -1193,7 +1195,7 @@ async function coachAsk(ex,q,live,out,btn,note){
   if(!navigator.onLine){out.textContent='오프라인 상태예요. 인터넷에 연결된 뒤 다시 시도해주세요.';return}
   if(!aiLeft()){out.textContent=aiOut();return}
   const a=logs.filter(l=>l.ex===ex&&!(live&&SS&&l.date===SS.date)).sort(cmpD),ds=[...new Set(a.map(l=>l.date))].sort(),lg=ds.length?exOn(ex,ds[ds.length-1]):null,fb=lg?suggest(lg).t:'';
-  const hist=a.slice(0,6).map(l=>l.date+': '+l.sets.map(x=>wtxt(x)+'×'+num(x.r)+(x.rir!==''&&x.rir!=null?'(RIR '+x.rir+')':'')).join(', ')+(gaps(l.sets).length?' [세트 간 평균 '+fmtSec(gaps(l.sets).reduce((p,q)=>p+q,0)/gaps(l.sets).length)+', 계획 휴식 '+fmtSec(restFor(ex))+']':'')+(l.note?' (리뷰: '+l.note+')':'')).join('\n');
+  const hist=a.slice(0,6).map(l=>l.date+': '+l.sets.map(x=>wtxt(x)+'×'+num(x.r)+(x.rir!==''&&x.rir!=null?'(RIR '+x.rir+')':'')).join(', ')+(gaps(l.sets).length?' [세트 간 평균 '+fmtSec(gaps(l.sets).reduce((p,q)=>p+q,0)/gaps(l.sets).length)+', 계획 휴식 '+fmtSec(restFor(ex))+']':'')+(l.note?' (피드백: '+l.note+')':'')).join('\n');
   await wgLoad();
   const prompt='너는 웨이트 트레이닝 코치야. 아래는 사용자의 운동 앱이 규칙 기반으로 만든 제안과 최근 기록이야. 사용자의 질문에 한국어로 짧고 구체적으로 답해줘. 세트 표기는 중량×횟수(RIR)이고 RIR은 한계까지 남은 횟수야. 통증이나 두통 같은 증상이 언급되면 무리하지 말고 필요하면 진료를 권해줘. 사용자 정보(목표, 선호 강도, 경력, 기구, 통증 부위)가 있으면 거기에 맞춰 답해줘.'+profLine()+'\n\n운동: '+ex+'\n자동 제안: '+(fb||'-')+'\n최근 기록(최신순):\n'+(hist||'없음')+live+wgRef(ex,2)+'\n\n질문: '+q;
   if(btn)btn.disabled=true;out.textContent='답변을 만드는 중…';if(note)note.hidden=true;
@@ -1223,7 +1225,7 @@ ${cs.length?cs.map((c,i)=>`<button class="item" style="${i===SUBSEL?'border-colo
 :`<div class="card mu">사용 가능한 기구로 할 수 있는 같은 부위 운동이 없어요. 운동 환경에서 기구를 확인해보세요.</div><button class="btn sub" data-a="toenv">운동 환경 열기</button>`}`;
 }
 
-/* ===== 운동 후 리뷰 ===== */
+/* ===== 운동 후 피드백 ===== */
 let RVD={diff:'',hardest:'',pain:'없음',note:''};
 const FACES=[['3+','😄','여유','(3+)'],['3','🙂','3회','(3)'],['2','😐','보통','(2)'],['1','😣','어려움','(1)'],['0','😵','매우 어려움','(0)']];
 function vReview(){
@@ -1236,12 +1238,12 @@ ${sec('전체 난이도 <span class="mu">(RIR 기준)</span>')}
 ${sec('가장 힘들었던 운동')}<select data-c="hardest" aria-label="가장 힘들었던 운동"><option value="">선택 안 함</option>${exs.map(e=>`<option ${RVD.hardest===e.n?'selected':''}>${esc(e.n)}</option>`).join('')}</select>
 ${sec('통증이 있었나요?')}<div class="rad">${['없음','약간','심함'].map(p=>`<button class="${RVD.pain===p?'on':''}" data-a="pain" data-p="${p}">${p}</button>`).join('')}</div>
 ${sec('오늘 운동은 어땠나요?')}<textarea data-i="rvnote" placeholder="예) 3세트부터 힘이 많이 떨어졌어요">${esc(RVD.note)}</textarea>
-<button class="btn" data-a="rvdone">리뷰 완료</button>`;
+<button class="btn" data-a="rvdone">피드백 완료</button>`;
 }
 
 /* ===== AI 피드백(분석) ===== */
 let RVSEL=null;
-/* 리뷰 분석 기준과 근거 (내 설정에 맞춘 값) */
+/* 피드백 분석 기준과 근거 (내 설정에 맞춘 값) */
 function rvWhy(){
   const r=ROUTINE_RULES,ri=r.rir[ST.intensity]||r.rir['보통'],se=r.sets[ST.exp]||r.sets['1년 미만'];
   const rt=k=>`${fmtSec(r.rest[k][0])}~${fmtSec(r.rest[k][1])}`;
@@ -1256,13 +1258,13 @@ function rvWhy(){
 }
 function vRv(p){
   const dates=[...new Set(logs.map(l=>l.date))].sort().reverse();
-  if(!dates.length)return `<div class="h1">리뷰</div><div class="card mu" style="margin-top:12px">운동을 기록하면 여기에 분석과 다음 운동 제안이 나와요.</div>`;
+  if(!dates.length)return `<div class="h1">피드백</div><div class="card mu" style="margin-top:12px">운동을 기록하면 여기에 분석과 다음 운동 제안이 나와요.</div>`;
   const date=p.date&&dates.includes(p.date)?p.date:(dates.includes(RVSEL)?RVSEL:dates[0]);
   const a=analyze(date),tt=date===today()?'오늘':md(date);
   const rv=a.rv,face=rv&&FACES.find(f=>f[0]===rv.diff);
   return `<div class="h1">${tt}의 운동 분석</div><div class="mu">AI가 아니라 운동 연구를 바탕으로 정한 규칙으로 분석했어요. <button class="lnk" data-a="rvwhy">기준 보기</button></div>
 <div class="chips" style="margin:12px 0 4px">${dates.slice(0,6).map(d=>`<button class="chip ${d===date?'on':''}" data-a="rvd" data-p="${d}">${md(d)}</button>`).join('')}</div>
-${rv?`<div class="card" style="margin-top:12px"><div class="row"><span style="font-size:26px">${face?face[1]:''}</span><div class="sp"><b>내 리뷰${face?' · 난이도 '+face[2]:''}</b><div class="mu">${rv.hardest?'가장 힘들었던 운동: '+esc(rv.hardest)+' · ':''}통증 ${esc(rv.pain||'없음')}${rv.sec?' · '+Math.max(1,Math.round(rv.sec/60))+'분':''}</div></div></div>${rv.note?`<div class="mu" style="margin-top:8px">${esc(rv.note)}</div>`:''}</div>`:''}
+${rv?`<div class="card" style="margin-top:12px"><div class="row"><span style="font-size:26px">${face?face[1]:''}</span><div class="sp"><b>내 피드백${face?' · 난이도 '+face[2]:''}</b><div class="mu">${rv.hardest?'가장 힘들었던 운동: '+esc(rv.hardest)+' · ':''}통증 ${esc(rv.pain||'없음')}${rv.sec?' · '+Math.max(1,Math.round(rv.sec/60))+'분':''}</div></div></div>${rv.note?`<div class="mu" style="margin-top:8px">${esc(rv.note)}</div>`:''}</div>`:''}
 <div class="card g" style="margin-top:12px"><div class="h2">잘한 점</div>${a.good.map(t=>`<div class="li">${esc(t)}</div>`).join('')}</div>
 <div class="card w"><div class="h2">확인할 점</div>${a.warn.length?a.warn.map(t=>`<div class="li">${esc(t)}</div>`).join(''):'<div class="li">특별히 확인할 점이 없어요.</div>'}</div>
 <div class="card b"><div class="h2">다음 운동 제안</div>${a.sug.map(s=>`<div class="li"><span><b>${esc(s.ex)}</b><br>${esc(s.t)}</span></div>`).join('')}<button class="btn" data-a="apply" data-p="${date}">다음 운동에 적용하기</button></div>
@@ -1316,12 +1318,10 @@ function vMy(){
   const L=(l,v,a,p)=>`<button class="lrow" data-a="${a}"${p?` data-p="${p}"`:''}><span class="sp">${l}</span><span class="v">${esc(v)}</span>${ic('chev')}</button>`;
   return `<div class="card"><div class="row"><div class="av">${esc((ST.name||'나').slice(0,1))}</div><div class="sp"><div class="h2">${esc(ST.name||'이름 없음')}</div><div class="mu">${esc(sub||'키·몸무게를 입력해보세요')}</div></div><button class="btn sm sub" data-a="pedit">편집</button></div>
 <div class="row" style="gap:8px;margin-top:12px"><div class="card sp" style="margin:0;background:var(--sf2)"><div class="mu">목표</div><b>${esc(ST.goal)}</b></div><button class="card sp" style="margin:0;background:var(--sf2);text-align:left;border:1px solid var(--bd);color:var(--tx)" data-a="go" data-p="weight"><div class="mu">몸무게 기록 ›</div><b>${(()=>{const l=wtList();return l.length?r2(l[l.length-1].kg)+'kg':'기록하기'})()}</b></button></div></div>
-${syncCard()}
-<div class="card"><div class="row" style="margin-bottom:10px"><b class="sp">화면 테마</b><span class="mu">${themeGet()==='system'?'휴대폰·PC 설정에 맞춰요':'이 기기에만 적용돼요'}</span></div>
-<div class="seg" style="margin:0">${[['light','☀️ 라이트'],['dark','🌙 다크'],['system','🔄 자동']].map(t=>`<button class="${themeGet()===t[0]?'on':''}" data-a="theme" data-p="${t[0]}">${t[1]}</button>`).join('')}</div></div>
-${sec('내 운동 설정')}<div class="card" style="padding:4px 14px">
-${L('운동 목표',ST.goal,'sedit','goal')}${L('운동 가능 시간',ST.mins+'분','sedit','mins')}${L('주 운동 횟수','주 '+ST.perWeek+'회','sedit','week')}${L('기본 휴식 시간',fmtSec(ST.restSec),'sedit','rest')}${L('운동 강도',ST.intensity||'미설정','sedit','inten')}${L('운동 경력',ST.exp||'미설정','sedit','exp')}${L('통증·부상 부위',(ST.pain||[]).join(', ')||'없음','sedit','painp')}${L('싫어하는 운동',ST.dislike||'없음','sedit','dislike')}${L('기본 정보 다시 설정','','profre')}</div>
-<div class="card" style="padding:4px 14px">${L('운동 환경',ST.place,'toenv')}${L('알림 설정','','go','alarm')}${L('운동 강도(RIR) 안내','','go','rir')}${L('백업 / 불러오기','','bak')}${L('이용약관 및 개인정보 처리방침','','go','terms')}</div>
+${sec('내 정보')}<div class="card" style="padding:4px 14px">
+${L('운동 목표',ST.goal,'sedit','goal')}${L('운동 가능 시간',ST.mins+'분','sedit','mins')}${L('주 운동 횟수','주 '+ST.perWeek+'회','sedit','week')}${L('기본 휴식 시간',fmtSec(ST.restSec),'sedit','rest')}${L('운동 강도',ST.intensity||'미설정','sedit','inten')}${L('운동 경력',ST.exp||'미설정','sedit','exp')}${L('통증·부상 부위',(ST.pain||[]).join(', ')||'없음','sedit','painp')}${L('싫어하는 운동',ST.dislike||'없음','sedit','dislike')}${L('운동 환경',ST.place,'toenv')}${L('기본 정보 다시 설정','','profre')}</div>
+${sec('설정')}<div class="card" style="padding:4px 14px">${(()=>{const d=themeDark();return `<div class="lrow"><span class="sp">다크 모드</span><button class="sw ${d?'on':''}" data-a="theme" data-p="${d?'light':'dark'}" role="switch" aria-checked="${d}" aria-label="다크 모드"></button></div>`})()}${L('알림 설정','','go','alarm')}${L('이용약관 및 개인정보 처리방침','','go','terms')}</div>
+${sec('계정')}${syncCard()}
 <div class="mu" style="text-align:center">${AUTH?'기록이 구글 계정에 저장되고 있어요.':'구글로 로그인하면 기록이 계정에 저장돼요.'}<br>운동 기록 앱 v${APP_VERSION}<br>동작 그림: Everkinetic (CC BY-SA 4.0) · 근육 그림: react-body-highlighter (MIT)</div>`;
 }
 let ENV=null;
@@ -1408,7 +1408,7 @@ function vTerms(){
 <h3>2. 처리하는 정보</h3>
 <ul>
 <li><b>운동 기록</b>: 운동 이름, 날짜, 중량·횟수·RIR, 세트 완료 시각, 메모</li>
-<li><b>운동 후 리뷰</b>: 난이도, 가장 힘들었던 운동, 통증 여부, 메모, 운동 시간</li>
+<li><b>운동 후 피드백</b>: 난이도, 가장 힘들었던 운동, 통증 여부, 메모, 운동 시간</li>
 <li><b>몸무게 기록</b>: 날짜별 몸무게</li>
 <li><b>설정</b>: 이름, 키, 몸무게, 나이·성별(선택), 운동 경력, 운동 목표·강도, 운동 장소와 사용 가능한 기구, 주당 횟수·운동 시간, 통증·부상 부위, 싫어하는 운동, 휴식 시간, 알림 설정, 직접 추가한 운동</li>
 <li><b>구글 로그인 시</b>: 구글 계정의 이메일 주소와 계정 식별자(UID)</li>
@@ -1418,7 +1418,7 @@ function vTerms(){
 <h3>3. 저장 위치와 보관</h3>
 <ul>
 <li><b>이 기기</b>: 모든 정보는 기본적으로 기기(앱/브라우저) 안에 저장돼요.</li>
-<li><b>구글 로그인 시</b>: 기기 간 동기화를 위해 기록·리뷰·설정이 Google Firebase(Cloud Firestore, 제공: Google LLC)에 저장돼요. 저장 서버는 국외(미국 등)에 있을 수 있어요. 본인 계정의 정보는 본인만 읽고 쓸 수 있게 막혀 있어요.</li>
+<li><b>구글 로그인 시</b>: 기기 간 동기화를 위해 기록·피드백·설정이 Google Firebase(Cloud Firestore, 제공: Google LLC)에 저장돼요. 저장 서버는 국외(미국 등)에 있을 수 있어요. 본인 계정의 정보는 본인만 읽고 쓸 수 있게 막혀 있어요.</li>
 <li>보관 기간: 직접 삭제하기 전까지 보관해요. 아래 "삭제 방법"으로 언제든 지울 수 있어요.</li>
 </ul>
 <h3>4. AI 코치 질문 시 전달되는 정보</h3>
@@ -1440,8 +1440,7 @@ function vTerms(){
 <p>위 외에는 다른 곳에 정보를 팔거나 제공하지 않아요.</p>
 <h3>7. 삭제 방법과 이용자 권리</h3>
 <ul>
-<li><b>클라우드 기록 삭제</b>: 로그인한 상태에서 MY → 구글 계정 동기화 → "클라우드 기록 삭제"를 누르면 계정에 저장된 기록이 지워져요.</li>
-<li><b>계정 삭제(탈퇴)</b>: MY → 구글 계정 동기화 → "계정 삭제(탈퇴)"를 누르면 계정과 클라우드 기록이 모두 지워져요. 앱이 없어도 <a href="https://mynameisinsung-source.github.io/fitness/delete-account.html" target="_blank" rel="noopener">계정 삭제 페이지</a>에서 같은 구글 계정으로 로그인해 지울 수 있어요.</li>
+<li><b>계정 삭제(탈퇴)</b>: MY → 계정 → "계정 삭제(탈퇴)"를 누르면 계정과 클라우드 기록이 모두 지워져요. 앱이 없어도 <a href="https://mynameisinsung-source.github.io/fitness/delete-account.html" target="_blank" rel="noopener">계정 삭제 페이지</a>에서 같은 구글 계정으로 로그인해 지울 수 있어요.</li>
 <li><b>백업 파일</b>: MY → 백업 / 불러오기로 만든 파일은 이용자의 기기·저장소에만 저장돼요.</li>
 <li><b>기기 기록 삭제</b>: 앱을 지우거나 브라우저의 사이트 데이터를 지우면 기기 안의 기록이 지워져요.</li>
 <li>몸무게 기록은 MY → 몸무게 기록에서 하나씩 지울 수 있어요.</li>
@@ -1473,7 +1472,7 @@ function manualHtml(){
 <label for="mse">운동 이름</label><input id="mse" data-i="mse" list="exlist" value="${esc(MS.ex)}" placeholder="예: 벤치프레스" autocomplete="off"><datalist id="exlist">${Object.keys(CAT).map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
 <label>세트 (중량 kg · 횟수 · RIR)</label>${MS.sets.map((s,i)=>`<div class="srow"><span class="mu" style="text-align:center">${i+1}</span><input inputmode="decimal" data-i="ms" data-n="${i}" data-k="w" placeholder="kg" value="${esc(s.w)}"><input inputmode="numeric" data-i="ms" data-n="${i}" data-k="r" placeholder="횟수" value="${esc(s.r)}"><input data-i="ms" data-n="${i}" data-k="rir" placeholder="RIR" value="${esc(s.rir)}"><button class="x" data-a="msdel" data-p="${i}" aria-label="세트 삭제">✕</button></div>`).join('')}
 <button class="btn sub" data-a="msadd" style="margin-top:4px">+ 세트 추가</button>
-<label for="msn">리뷰</label><textarea id="msn" data-i="msn" placeholder="컨디션, 자세, 다음에 바꿀 점">${esc(MS.note)}</textarea>
+<label for="msn">피드백</label><textarea id="msn" data-i="msn" placeholder="컨디션, 자세, 다음에 바꿀 점">${esc(MS.note)}</textarea>
 <button class="btn" data-a="mssave">저장</button><button class="btn ghost" data-a="shx">닫기</button>`;
 }
 function profileHtml(){
@@ -1504,7 +1503,7 @@ function seHtml(){
   if(k==='dislike')return `<div class="h2">싫어하는 운동</div><div class="mu" style="margin-top:4px">대체 운동을 추천할 때 빼고 골라요. 쉼표로 구분해요.</div><input id="sed" style="margin-top:12px" value="${esc(ST.dislike)}" placeholder="예: 풀업, 바벨 로우"><button class="btn" data-a="sesave">저장</button><button class="btn ghost" data-a="shx">닫기</button>`;
   return '';
 }
-const backupHtml=()=>`<div class="h2">백업 / 불러오기</div><p class="mu">${AUTH?'구글 계정으로 자동 동기화되고 있어요. 따로 파일로 보관하고 싶을 때 써요.':'게스트는 기록이 이 기기에만 저장돼요. 기기를 바꾸거나 앱을 지우기 전에 백업해두세요.'} 기록·리뷰·설정·몸무게가 압축 파일 하나에 담겨요.</p>
+const backupHtml=()=>`<div class="h2">백업 / 불러오기</div><p class="mu">${AUTH?'구글 계정으로 자동 동기화되고 있어요. 따로 파일로 보관하고 싶을 때 써요.':'게스트는 기록이 이 기기에만 저장돼요. 기기를 바꾸거나 앱을 지우기 전에 백업해두세요.'} 기록·피드백·설정·몸무게가 압축 파일 하나에 담겨요.</p>
 <button class="btn" data-a="bkdo">백업하기 (압축 파일 저장)</button><button class="btn sub" data-a="bkimp">불러오기 (백업 파일 선택)</button><button class="btn ghost" data-a="shx">닫기</button>`;
 
 /* ===== 동작 크게 보기 (시작 ↔ 끝 자세를 부드럽게 반복) ===== */
@@ -1769,7 +1768,7 @@ if(CRASH())CRASH().setCustomKey({key:'app_version',value:APP_VERSION,type:'strin
 
 /* ===== 구글 로그인 · 기기 간 동기화 (안드로이드 앱: Firebase) =====
    v2(월별 저장): users/{uid} 문서에는 settings·del(지운 기록)·weights와 months(월별 문서의 저장 시각)만,
-   기록·리뷰는 users/{uid}/months/{YYYY-MM} 문서에 달마다 나눠 저장해요 (문서 하나 1MB 한도를 피하려고).
+   기록·피드백는 users/{uid}/months/{YYYY-MM} 문서에 달마다 나눠 저장해요 (문서 하나 1MB 한도를 피하려고).
    예전 방식(v1, 한 문서에 전부)으로 저장된 기록도 읽어서 합쳐요. 월별 문서를 쓸 수 없으면(보안 규칙 등) 예전 방식으로 저장해요.
    기록마다 u(수정 시각)를 붙여 두고, 합칠 때 더 최근 것을 남겨요. */
 const K_DEL='workout-deleted-v1',K_SYNC='workout-sync-v1';
@@ -1973,12 +1972,13 @@ async function initAuth0(){
     if(u){AUTH=toAuth(u);SYNC.email=AUTH.email;setOnboarded();AUTHSYNC=true;if(cur().v==='welcome')stack=[{v:'home',p:{}}];render();syncNow().finally(()=>{AUTHSYNC=false;if(!ST.prof&&$('#sheet').hidden)render()})}
   }catch(e){}
 }
+const BKROW=`<button class="lrow" data-a="bak"><span class="sp">백업 / 불러오기</span>${ic('chev')}</button>`;
 const ago=t=>{if(!t)return '아직 안 함';const m=Math.round((Date.now()-t)/60000);return m<1?'방금 전':m<60?m+'분 전':m<1440?Math.round(m/60)+'시간 전':Math.round(m/1440)+'일 전'};
 function syncCard(){
-  if(!AUTH)return `<div class="card"><b>구글 계정 동기화</b><div class="mu" style="margin-top:2px">로그인하면 기록·리뷰·설정이 구글 계정에 저장돼서, 휴대폰과 PC에서 같은 기록을 보고, 앱을 다시 깔아도 그대로 돌아와요.</div><button class="btn gbtn" data-a="gsignin">${GLOGO}Google로 로그인</button></div>`;
-  return `<div class="card"><div class="row"><div class="sp"><b>구글 계정 동기화</b><div class="mu">${esc(AUTH.email)}</div><div class="mu">마지막 동기화: ${ago(SYNC.at)}${SYNCING?' · 동기화 중…':''}</div>${SYNC.err?`<div class="mu" style="color:var(--wn)">${esc(SYNC.err)}</div>`:''}</div></div>
-<div class="row" style="gap:8px"><button class="btn sub sp" data-a="gsync">지금 동기화</button><button class="btn ghost sp" data-a="gsignout">로그아웃</button></div>
-<div class="row" style="gap:8px;margin-top:2px"><button class="btn ghost sp" style="font-size:13px;color:var(--wn)" data-a="gwipe">클라우드 기록 삭제</button><button class="btn ghost sp" style="font-size:13px;color:var(--wn)" data-a="gdelacct">계정 삭제(탈퇴)</button></div></div>`;
+  if(!AUTH)return `<div class="card"><b>구글 계정 동기화</b><div class="mu" style="margin-top:2px">로그인하면 기록·피드백·설정이 구글 계정에 저장돼서, 휴대폰과 PC에서 같은 기록을 보고, 앱을 다시 깔아도 그대로 돌아와요.</div><button class="btn gbtn" data-a="gsignin">${GLOGO}Google로 로그인</button><div style="border-top:1px solid var(--bd)">${BKROW}</div></div>`;
+  return `<div class="card"><div class="row"><div class="sp"><b>구글 계정 동기화</b><div class="mu">${esc(AUTH.email)}</div><div class="mu">마지막 동기화: ${ago(SYNC.at)}${SYNCING?' · 동기화 중…':''}</div>${SYNC.err?`<div class="mu" style="color:var(--wn)">${esc(SYNC.err)}</div>`:''}</div>
+<button class="ib" data-a="gsync" aria-label="지금 동기화"${SYNCING?' disabled':''}>${ic('sync')}</button></div>
+<div style="margin-top:6px;border-top:1px solid var(--bd)">${BKROW}<button class="lrow" data-a="gsignout"><span class="sp">로그아웃</span></button><button class="lrow" data-a="gdelacct"><span class="sp" style="color:var(--wn)">계정 삭제(탈퇴)</span></button></div></div>`;
 }
 
 /* ===== 앱 전용: Gemini 질문 · 파일 저장 ===== */
@@ -2009,7 +2009,7 @@ async function saveFile(blob,name){
 
 /* ===== 렌더 ===== */
 const V={rted:vRted,prof:vProf,welcome:vWelcome,weight:vWeight,terms:vTerms,home:vHome,ex:vRted,exl:vEx,log:vLog,rv:vRv,my:vMy,detail:vDetail,sess:vSess,sub:vSub,review:vReview,env:vEnv,alarm:vAlarm,rir:vRir};
-$('#tb nav').innerHTML=[['home','홈'],['ex','루틴'],['log','기록'],['rv','리뷰'],['my','MY']].map(t=>`<button data-a="tab" data-p="${t[0]}">${ic(t[0])}${t[1]}</button>`).join('');
+$('#tb nav').innerHTML=[['home','홈'],['ex','루틴'],['log','기록'],['rv','피드백'],['my','MY']].map(t=>`<button data-a="tab" data-p="${t[0]}">${ic(t[0])}${t[1]}</button>`).join('');
 function render(){
   if(!onboarded()&&!AUTH&&cur().v!=='terms'&&cur().v!=='welcome')stack=[{v:'welcome',p:{}}];
   else if(!ST.prof&&!AUTHSYNC&&!(SS&&!SS.fin)&&!['terms','welcome','prof'].includes(cur().v))stack=[{v:'prof',p:{}}];
@@ -2099,7 +2099,7 @@ pain:p=>{RVD.pain=p;render()},
 rvdone:()=>{
   const d=SS.date;
   RV[d]={diff:RVD.diff,hardest:RVD.hardest,pain:RVD.pain,note:RVD.note.trim(),sec:SS.sec,f:SS.f};
-  sv(K_RV,RV);SS=null;saveSS();RVSEL=d;stack=[{v:'rv',p:{date:d}}];render();toTop();toast('리뷰를 저장했어요');
+  sv(K_RV,RV);SS=null;saveSS();RVSEL=d;stack=[{v:'rv',p:{date:d}}];render();toTop();toast('피드백를 저장했어요');
 },
 rvwhy:()=>{const d=$('#rvwhy');if(d){d.open=true;d.scrollIntoView({behavior:'smooth',block:'start'})}},
 rvd:p=>{RVSEL=p;stack[stack.length-1].p={date:p};render()},
@@ -2183,15 +2183,8 @@ wtr:p=>{WTR=p;render()},
 consenton:()=>{try{localStorage.setItem(K_CONSENT,'2')}catch(e){}closeSheet();ACT.ask()},
 consentoff:()=>{try{localStorage.removeItem(K_CONSENT)}catch(e){}render();toast('동의를 철회했어요. 다음 질문 때 다시 물어볼게요')},
 termsgo:()=>{closeSheet();go('terms')},
-gwipe:async(p,b)=>{
-  if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='한 번 더 누르면 클라우드 기록 삭제';return}
-  const P=FB();if(!P||!AUTH||!P.del)return;
-  try{await wipeCloud(P,AUTH.uid);await P.signOut().catch(()=>{});AUTH=null;SYNC={at:0,email:'',err:''};try{localStorage.setItem(K_SYNC,JSON.stringify(SYNC))}catch(e){}
-    render();toast('클라우드 기록을 지우고 로그아웃했어요. 이 기기의 기록은 남아 있어요')}
-  catch(e){toast('삭제하지 못했어요: '+String(e&&e.message||e).slice(0,60))}
-},
 gdelacct:()=>{if(!AUTH)return;openSheet(`<div class="h2">계정을 삭제할까요?</div>
-<div class="mu" style="margin-top:8px;line-height:1.6">${esc(AUTH.email)} 계정과 클라우드에 저장된 <b>운동 기록·리뷰·설정·몸무게</b>가 모두 지워지고 되돌릴 수 없어요.<br>이 기기 안의 기록은 남아 있어요. 기기 기록까지 지우려면 앱을 삭제하거나 앱 데이터를 지워주세요.<br>보안을 위해 구글 로그인을 한 번 더 요청할 수 있어요.</div>
+<div class="mu" style="margin-top:8px;line-height:1.6">${esc(AUTH.email)} 계정과 클라우드에 저장된 <b>운동 기록·피드백·설정·몸무게</b>가 모두 지워지고 되돌릴 수 없어요.<br>이 기기 안의 기록은 남아 있어요. 기기 기록까지 지우려면 앱을 삭제하거나 앱 데이터를 지워주세요.<br>보안을 위해 구글 로그인을 한 번 더 요청할 수 있어요.</div>
 <button class="btn" style="background:var(--wn);margin-top:14px" data-a="gdelgo">계정과 클라우드 기록 삭제</button><button class="btn ghost" data-a="shx">취소</button>`)},
 gdelgo:async(p,b)=>{
   const P=FB();if(!P||!AUTH||!P.deleteAccount){toast('계정 삭제 기능을 불러오지 못했어요. 인터넷 연결을 확인해주세요');return}
