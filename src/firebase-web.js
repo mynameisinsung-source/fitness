@@ -3,6 +3,7 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged, deleteUser, reauthenticateWithPopup } from 'firebase/auth';
 import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, getDocs } from 'firebase/firestore/lite';
+import { initializeAppCheck, CustomProvider, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
 import { getAI, getGenerativeModel, GoogleAIBackend } from 'firebase/ai';
 
 const firebaseConfig = {
@@ -15,6 +16,12 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
+// App Check: 안드로이드 앱은 네이티브(Play Integrity)가 받은 토큰을 웹 SDK(제미나이 질문)에도 넘겨요.
+// PC(웹)는 reCAPTCHA Enterprise 사이트 키를 넣어야 켜져요. 비어 있으면 웹은 App Check 없이 동작해요(적용을 켜면 막혀요)
+const RECAPTCHA_SITE_KEY = '';
+const NATIVE_AC = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() && window.Capacitor.Plugins.FirebaseAppCheck;
+if (NATIVE_AC) initializeAppCheck(app, { provider: new CustomProvider({ getToken: () => NATIVE_AC.getToken() }), isTokenAutoRefreshEnabled: true });
+else if (RECAPTCHA_SITE_KEY) initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY), isTokenAutoRefreshEnabled: true });
 const auth = getAuth(app);
 const db = getFirestore(app);
 const u = x => (x ? { uid: x.uid, email: x.email || '', displayName: x.displayName || '' } : null);

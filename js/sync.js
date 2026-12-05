@@ -40,8 +40,11 @@ const FB=()=>{
   }
   return window.FBWEB||null;
 };
+/* App Check(Play Integrity): 진짜 앱에서 온 요청인지 Firebase가 확인하게 해요. 앱이 뜨자마자 한 번 켜고,
+   첫 Firestore·제미나이 요청 전에 끝나기를 기다려요. 실패해도 앱은 그대로 써요(콘솔에서 적용을 켜기 전까지는 막히지 않아요) */
+const APPCHECK=NATIVE&&window.Capacitor.Plugins.FirebaseAppCheck?window.Capacitor.Plugins.FirebaseAppCheck.initialize({isTokenAutoRefreshEnabled:true}).catch(()=>{}):Promise.resolve();
 /* 안드로이드 앱에서는 로그인·저장은 네이티브, 제미나이 질문만 웹 SDK를 써요 */
-const fbAi=async()=>{await loadFbWeb(true);return window.FBWEB&&window.FBWEB.ask?window.FBWEB:null};
+const fbAi=async()=>{await APPCHECK;await loadFbWeb(true);return window.FBWEB&&window.FBWEB.ask?window.FBWEB:null};
 let fbWebP=null;
 function loadFbWeb(force){
   if((NATIVE&&!force)||window.FBWEB)return Promise.resolve();
@@ -200,6 +203,7 @@ async function initAuth(){
 async function initAuth0(){
   let pend=false;try{pend=localStorage.getItem('fb-pending')==='1';localStorage.removeItem('fb-pending')}catch(e){}
   if(!NATIVE&&!SYNC.email&&!pend)return; // 웹: 로그인한 적이 있을 때만 미리 불러와요
+  await APPCHECK;
   await loadFbWeb();
   const P=FB();if(!P)return;
   try{
