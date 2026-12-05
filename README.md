@@ -47,7 +47,7 @@ Claude 아티팩트로 쓰던 운동 기록을 웹 앱(PWA)과 안드로이드 �
 | `vendor/jszip.min.js` | 백업 압축 (JSZip 3.10.1, MIT) |
 | `icons/` | 앱 아이콘 |
 | `ex/` | 운동 동작 그림 원본 (선 그림) |
-| `pose/` | 앱에서 쓰는 동작 그림 — `python3 scripts/build_poses.py`로 `ex/`와 `scripts/pose_spec.json`(자극 부위 위치)에서 만들어요 |
+| `pose/` | 앱에서 쓰는 동작 그림 — `python3 scripts/build_poses.py`로 `ex/`(Everkinetic 원본, 두 장을 같은 배율로 맞춤)와 `scripts/pose_spec.json`(몸 색 손질)에서 만들어요 |
 | `data/wger-exercises.json` | AI 코치가 참고하는 운동 정보 — `python3 scripts/build_wger.py <wger fixtures 폴더>`로 만들어요 |
 | `src/firebase-web.js` | PC(웹) 로그인·Firestore와 제미나이 질문 — `npm run build:firebase`로 `vendor/firebase-web.js`를 만들어요 |
 | `firestore.rules` | Firestore 보안 규칙 (Firebase 콘솔 → Firestore → 규칙에 붙여 넣어 게시) |
@@ -59,6 +59,6 @@ Claude 아티팩트로 쓰던 운동 기록을 웹 앱(PWA)과 안드로이드 �
 
 ## 출처
 
-- 동작 그림: [Everkinetic](https://github.com/everkinetic/data) (CC BY-SA 4.0) — 색을 바꾸고 자극 부위를 칠한 `pose/` 그림도 같은 라이선스(CC BY-SA 4.0)를 따라요
+- 동작 그림: [Everkinetic](https://github.com/everkinetic/data) (CC BY-SA 4.0) — 색을 바꾼 `pose/` 그림도 같은 라이선스(CC BY-SA 4.0)를 따라요
 - 근육 그림: react-body-highlighter (MIT)
 - 운동 정보(AI 참고 자료): [wger](https://wger.de) 운동 데이터베이스 (CC BY-SA, `data/WGER-CREDITS.md`) — 줄여 만든 `data/wger-exercises.json`도 CC BY-SA 4.0을 따라요
