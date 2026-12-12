@@ -141,12 +141,14 @@ psave:()=>{
   ST.name=v('pn');ST.height=v('ph');ST.weight=v('pw');ST.age=v('pa');ST.sex=$('#psx').value;
   saveST();closeSheet();render();toast('저장했어요');
 },
-sedit:p=>{SE={k:p,v:p==='rest'?ST.restSec:p==='painp'?(ST.pain||[]).slice():ST.mins};openSheet(seHtml())},
+sedit:p=>{SE={k:p,v:p==='rest'?ST.restSec:p==='painp'?(ST.pain||[]).slice():p==='focus'?focusOf():ST.mins};openSheet(seHtml())},
+sefocus:p=>{const i=SE.v.indexOf(p);if(i>=0)SE.v.splice(i,1);else if(SE.v.length>=FOCUS_MAX){toast('중점 부위는 '+FOCUS_MAX+'개까지 고를 수 있어요');return}else SE.v.push(p);openSheet(seHtml())},
 sepain:p=>{const i=SE.v.indexOf(p);if(i<0)SE.v.push(p);else SE.v.splice(i,1);openSheet(seHtml())},
 seset:p=>{if(SE.k==='goal')ST.goal=p;else if(SE.k==='week')ST.perWeek=+p;else if(SE.k==='inten')ST.intensity=p;else if(SE.k==='exp')ST.exp=p;saveST();closeSheet();render();toast('저장했어요')},
 sesave:()=>{
   if(SE.k==='dislike')ST.dislike=$('#sed').value.trim();
   else if(SE.k==='painp')ST.pain=SE.v.slice();
+  else if(SE.k==='focus')ST.focus=SE.v.slice();
   else{const lo=SE.k==='rest'?30:20,hi=SE.k==='rest'?300:180,st=SE.k==='rest'?30:10;let v=Math.round(num(SE.v)/st)*st;v=Math.min(hi,Math.max(lo,v));if(SE.k==='rest')ST.restSec=v;else ST.mins=v}
   saveST();closeSheet();render();toast('저장했어요');
 },
@@ -160,6 +162,7 @@ pfgoal:p=>{PF.goal=p;render()},
 pfint:p=>{PF.intensity=PF.intensity===p?'':p;render()},
 pfwk:p=>{PF.perWeek=+p;render()},
 pfmin:p=>{PF.mins=+p;render()},
+pffocus:p=>{pfGrab();if(!p)PF.focus=[];else{const i=PF.focus.indexOf(p);if(i>=0)PF.focus.splice(i,1);else if(PF.focus.length>=FOCUS_MAX){toast('중점 부위는 '+FOCUS_MAX+'개까지 고를 수 있어요');return}else PF.focus.push(p)}render()},
 pfpain:p=>{pfGrab();if(!p)PF.pain=[];else{const i=PF.pain.indexOf(p);if(i<0)PF.pain.push(p);else PF.pain.splice(i,1)}render()},
 pfnext:()=>{pfGrab();const c=cur(),st=c.p.st||0;if(!pfCommit(st))return;if(st>=3){pfFinish(c.p.re?'저장했어요':routine().auto?'내 정보에 맞춘 기본 루틴을 골라뒀어요':'설정을 저장했어요. 이제 맞춤으로 추천해 드릴게요');return}c.p.st=st+1;render();toTop()},
 pfskip:()=>{pfGrab();const c=cur(),st=c.p.st||0;if(st>=3){pfFinish(c.p.re?'':'좋아요. MY에서 언제든 채울 수 있어요');return}c.p.st=st+1;render();toTop()},
