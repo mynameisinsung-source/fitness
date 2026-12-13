@@ -170,8 +170,8 @@ function exList(){
 function vEx(){
   return hdr('운동 목록',`<button class="btn sm" data-a="cnew">+ 운동 추가</button>`)+`
 <input id="exq" data-i="exq" placeholder="운동 검색하기" value="${esc(EXQ)}" autocomplete="off">
-<div class="chips" style="margin-top:10px">${['전체',...groups()].map(g=>`<button class="chip ${g===EXG?'on':''}" data-a="exg" data-p="${g}">${g}</button>`).join('')}</div>
-${exSubs().length?`<div class="chips sub" style="margin-top:8px">${[['전체'],...exSubs()].map(([s])=>`<button class="chip ${s===(EXS||'전체')?'on':''}" data-a="exs" data-p="${s}">${s}</button>`).join('')}</div>`:''}
+<div class="chips one" style="margin-top:10px">${['전체',...groups()].map(g=>`<button class="chip ${g===EXG?'on':''}" data-a="exg" data-p="${g}">${g}</button>`).join('')}</div>
+${exSubs().length?`<div class="chips one sub" style="margin-top:8px">${[['전체'],...exSubs()].map(([s])=>`<button class="chip ${s===(EXS||'전체')?'on':''}" data-a="exs" data-p="${s}">${s}</button>`).join('')}</div>`:''}
 <div id="exl">${exList()}</div>`;
 }
 function vDetail(p){
