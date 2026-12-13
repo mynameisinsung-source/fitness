@@ -26,12 +26,12 @@ const INTENS=[['가볍게','여유 있게 · 한계까지 3회 이상 남기기'
 const PAINS=['목','어깨','팔꿈치','손목','허리','무릎','발목'];
 const MINS=[30,45,60,90,120];
 let PF=null,AUTHSYNC=false; // AUTHSYNC: 로그인 직후 클라우드 기록을 맞추는 동안엔 첫 실행 질문을 띄우지 않아요
-const pfInit=()=>{PF={height:ST.height||'',weight:ST.weight||'',age:ST.age||'',sex:ST.sex||'',place:ST.place||'헬스장',equip:(ST.equip||EQ_ALL).slice(),exp:ST.exp||'',goal:ST.goal||'근육 증가',intensity:ST.intensity||'',perWeek:ST.perWeek||4,mins:ST.mins||60,pain:(ST.pain||[]).slice(),dislike:ST.dislike||''}};
+const pfInit=()=>{PF={height:ST.height||'',weight:ST.weight||'',age:ST.age||'',sex:ST.sex||'',place:ST.place||'헬스장',equip:(ST.equip||EQ_ALL).slice(),exp:ST.exp||'',goal:ST.goal||'근육 증가',intensity:ST.intensity||'',perWeek:ST.perWeek||4,mins:ST.mins||60,pain:(ST.pain||[]).slice(),focus:focusOf(),dislike:ST.dislike||''}};
 const pfGrab=()=>{if(!PF)return;[['pfh','height'],['pfw','weight'],['pfa','age'],['pfd','dislike']].forEach(([id,k])=>{const e=document.getElementById(id);if(e)PF[k]=e.value.trim()})};
 function vProf(p){
   if(!PF)pfInit();
   const st=p.st||0,ch=(on,a,v,t,x)=>`<button class="chip ${on?'on':''}" data-a="${a}" data-p="${esc(String(v))}"${x||''}>${t}</button>`;
-  const titles=[['몸 정보를 알려주세요','AI 코치가 체격에 맞춰 중량과 볼륨을 제안해요.'],['어디서 운동하나요?','가능한 기구로 할 수 있는 운동만 골라 드려요.'],['목표와 강도를 골라주세요','추천 세트와 AI 답변을 목표에 맞춰요.'],['조심할 부분이 있나요?','아픈 부위와 싫어하는 운동은 피해서 추천해요.']];
+  const titles=[['몸 정보를 알려주세요','AI 코치가 체격에 맞춰 중량과 볼륨을 제안해요.'],['어디서 운동하나요?','가능한 기구로 할 수 있는 운동만 골라 드려요.'],['목표와 강도를 골라주세요','추천 세트와 AI 답변을 목표에 맞추고, 고른 부위는 더 많이 운동해요.'],['조심할 부분이 있나요?','아픈 부위와 싫어하는 운동은 피해서 추천해요.']];
   let body='';
   if(st===0)body=`<div class="row" style="gap:8px"><div class="sp"><label for="pfh">키 (cm)</label><input id="pfh" inputmode="decimal" placeholder="예: 175" value="${esc(PF.height)}"></div><div class="sp"><label for="pfw">몸무게 (kg)</label><input id="pfw" inputmode="decimal" placeholder="예: 72" value="${esc(PF.weight)}"></div></div>
 <label for="pfa">나이 <span class="mu">(선택)</span></label><input id="pfa" inputmode="numeric" placeholder="예: 30" value="${esc(PF.age)}">
@@ -42,7 +42,8 @@ function vProf(p){
   else if(st===2)body=`<label>운동 목표</label><div class="card" style="padding:4px 14px;margin:0">${GOALS.map(([g,d])=>`<button class="lrow ${PF.goal===g?'on':''}" data-a="pfgoal" data-p="${g}"><span class="ck">${ic('check')}</span><span class="sp"><b style="font-size:15px">${g}</b><div class="mu">${d}</div></span></button>`).join('')}</div>
 <label>운동 강도</label><div class="card" style="padding:4px 14px;margin:0">${INTENS.map(([g,d])=>`<button class="lrow ${PF.intensity===g?'on':''}" data-a="pfint" data-p="${g}"><span class="ck">${ic('check')}</span><span class="sp"><b style="font-size:15px">${g}</b><div class="mu">${d}</div></span></button>`).join('')}</div>
 <label>주 운동 횟수</label><div class="chips" style="justify-content:space-between">${[1,2,3,4,5,6,7].map(n=>ch(PF.perWeek===n,'pfwk',n,n,' style="flex:1;text-align:center;padding:10px 0"')).join('')}</div>
-<label>한 번에 운동하는 시간</label><div class="chips">${MINS.map(n=>ch(PF.mins===n,'pfmin',n,n+'분')).join('')}</div>`;
+<label>한 번에 운동하는 시간</label><div class="chips">${MINS.map(n=>ch(PF.mins===n,'pfmin',n,n+'분')).join('')}</div>
+<label>더 키우고 싶은 부위 <span class="mu">(선택, ${FOCUS_MAX}개까지)</span></label><div class="chips">${FOCUS.map(x=>ch(PF.focus.includes(x),'pffocus',x,x)).join('')}${ch(!PF.focus.length,'pffocus','','고르게')}</div>`;
   else body=`<label>통증·부상이 있는 부위 <span class="mu">(여러 개 선택)</span></label><div class="chips">${PAINS.map(x=>ch(PF.pain.includes(x),'pfpain',x,x)).join('')}${ch(!PF.pain.length,'pfpain','','없음')}</div>
 <label for="pfd">싫어하는 운동 <span class="mu">(쉼표로 구분)</span></label><input id="pfd" placeholder="예: 풀업, 바벨 로우" value="${esc(PF.dislike)}">
 <div class="mu" style="font-size:12px;margin-top:10px">통증이 심하거나 오래가면 운동을 멈추고 전문가와 상담하세요.</div>`;
@@ -61,14 +62,14 @@ function pfCommit(st){
     ST.height=PF.height?String(r2(h)):'';ST.weight=PF.weight?String(r2(w)):'';ST.age=PF.age?String(Math.round(a)):'';ST.sex=PF.sex;
     if(PF.weight&&!(WT[today()]&&WT[today()].kg!=null)){WT[today()]={kg:Math.round(w*10)/10,u:Date.now()};sv(K_WT,WT)}}
   else if(st===1){ST.place=PF.place;ST.equip=PF.equip.slice();ST.todayEquip=null;ST.exp=PF.exp}
-  else if(st===2){ST.goal=PF.goal;ST.intensity=PF.intensity;ST.perWeek=PF.perWeek;ST.mins=PF.mins}
+  else if(st===2){ST.goal=PF.goal;ST.intensity=PF.intensity;ST.perWeek=PF.perWeek;ST.mins=PF.mins;ST.focus=PF.focus.slice()}
   else{ST.pain=PF.pain.slice();ST.dislike=PF.dislike}
   saveST();return true;
 }
 function pfFinish(msg){ST.prof=1;saveST();PF=null;const re=cur().p.re;if(re)back();else{stack=[{v:'home',p:{}}];render();toTop()}if(msg)toast(msg)}
 const profLine=()=>{const a=[];
   if(ST.height)a.push('키 '+ST.height+'cm');if(ST.weight)a.push('몸무게 '+ST.weight+'kg');if(ST.age)a.push(ST.age+'세');if(ST.sex&&ST.sex!=='밝히지 않음')a.push(ST.sex);
-  if(ST.exp)a.push('운동 경력 '+ST.exp);a.push('목표 '+ST.goal);if(ST.intensity)a.push('선호 강도 '+ST.intensity);
+  if(ST.exp)a.push('운동 경력 '+ST.exp);a.push('목표 '+ST.goal);if(ST.intensity)a.push('선호 강도 '+ST.intensity);if(focusOf().length)a.push('중점 부위 '+focusOf().join(', '));
   a.push('장소 '+ST.place+(eqNow().length?' (기구: '+eqNow().join(', ')+')':' (기구 없음)'));a.push('주 '+ST.perWeek+'회, 1회 '+ST.mins+'분');
   if((ST.pain||[]).length)a.push('통증·부상 부위 '+ST.pain.join(', '));if(ST.dislike)a.push('싫어하는 운동 '+ST.dislike);
   return '\n사용자 정보: '+a.join(' · ');};
@@ -110,7 +111,7 @@ ${rec.length?rec.map(x=>`<div class="item">${thumb(x.ex,'s')}<div class="sp"><b>
 
 /* ===== 루틴 편집 ===== */
 let RTG=new Date().getDay(),RTQ='';
-function rtBasis(){const P=ST;return `주 ${esc(P.perWeek||3)}회 · ${esc(P.mins||60)}분 · ${esc(P.place||'헬스장')}${(P.pain||[]).length?' · 조심할 부위: '+esc(P.pain.join(', ')):''}`}
+function rtBasis(){const P=ST;return `주 ${esc(P.perWeek||3)}회 · ${esc(P.mins||60)}분 · ${esc(P.place||'헬스장')}${focusOf(P).length?' · 중점: '+esc(focusOf(P).join(', ')):''}${(P.pain||[]).length?' · 조심할 부위: '+esc(P.pain.join(', ')):''}`}
 function vRted(p){
   if(p.g!=null){RTG=+p.g;p.g=null}
   const r=routine(),g=RTG,d=rtDay(g),L=d.i;
@@ -131,7 +132,7 @@ ${logsLegacy()?`<button class="btn ghost" data-a="rtold">예전 루틴으로 되
 function rtVolCard(r){
   const v=weekVol(r,(g,n)=>dayRx(g,n)),t=vgTarget(ST),fq={};
   [0,1,2,3,4,5,6].forEach(g=>{const s=new Set();(r.d[g]||{i:[]}).i.forEach(n=>[...vgOf(n),...vg2Of(n)].forEach(x=>s.add(x)));s.forEach(x=>fq[x]=(fq[x]||0)+1)});
-  const row=g=>{const n=v[g],[lo,hi]=t[g],c=n<lo?(VG_SMALL.includes(g)?'var(--mu)':'var(--wn)'):n>hi?'var(--bl)':'var(--ac)';return `<div class="row" style="padding:5px 0"><span class="sp">${g}</span><span class="mu" style="font-size:12px;margin-right:8px">주 ${fq[g]||0}회 · 목표 ${lo}~${hi}</span><b style="color:${c};min-width:44px;text-align:right">${Math.round(n)}세트</b></div>`};
+  const fo=focusOf(),row=g=>{const n=v[g],[lo,hi]=t[g],c=n<lo?(VG_SMALL.includes(g)?'var(--mu)':'var(--wn)'):n>hi?'var(--bl)':'var(--ac)';return `<div class="row" style="padding:5px 0"><span class="sp">${g}${fo.includes(g)?' <span class="mu" style="font-size:12px">중점</span>':''}</span><span class="mu" style="font-size:12px;margin-right:8px">주 ${fq[g]||0}회 · 목표 ${lo}~${hi}</span><b style="color:${c};min-width:44px;text-align:right">${Math.round(n)}세트</b></div>`};
   return sec('부위별 주간 세트')+`<div class="card">${VG_BIG.map(row).join('')}<div style="border-top:1px solid var(--bd);margin:6px 0"></div>${VG_SMALL.map(row).join('')}
 <div class="mu" style="font-size:12px;margin-top:8px">주 자극 근육은 1세트, 보조 자극 근육은 0.5세트로 세요. 경력(${esc(expOf(ST))})에 맞춘 목표예요. 부위마다 주 2회 이상 나누면 좋아요. 팔·종아리·복근은 목표보다 적어도 괜찮아요(큰 운동에서 함께 자극돼요).</div></div>`;
 }

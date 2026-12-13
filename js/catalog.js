@@ -91,6 +91,12 @@ const kindOf=n=>exKind(n);
 const VG={chest:'가슴','upper-back':'등',trapezius:'등','front-deltoids':'어깨','back-deltoids':'어깨',quads:'허벅지 앞',glutes:'엉덩이·허벅지 뒤',hamstrings:'엉덩이·허벅지 뒤',biceps:'이두',triceps:'삼두',calves:'종아리',abs:'복근'};
 const VG_BIG=['가슴','등','어깨','허벅지 앞','엉덩이·허벅지 뒤'],VG_SMALL=['이두','삼두','종아리','복근'];
 const vgOf=n=>[...new Set(musOf(n)[0].map(m=>VG[m]).filter(Boolean))];
+/* 중점 부위: 사용자가 더 키우고 싶은 부위(최대 3개). 주간 세트를 목표 범위 위쪽까지 채우고, 하루 운동 순서에서 앞쪽에 둬요
+   (세트 수가 많을수록 근성장이 커짐 Schoenfeld 2017 · 먼저 하는 운동이 횟수·볼륨이 더 잘 나옴 Simão 2012) */
+const FOCUS=['가슴','등','어깨','이두','삼두','허벅지 앞','엉덩이·허벅지 뒤','종아리','복근'],FOCUS_MAX=3;
+/* 중점 부위 운동을 하나 더 넣을 때 볼 슬롯 (앞에서부터) */
+const FOCUS_SL={'가슴':['fly','ipush','hpush'],'등':['hpull','vpull','pullover'],'어깨':['lat','rear','vpush'],'이두':['bi','bi2'],'삼두':['tri','tri2'],'허벅지 앞':['ext','sq2','lunge'],'엉덩이·허벅지 뒤':['glute','curl','hinge'],'종아리':['calf'],'복근':['core','core2']};
+const focusOf=P=>((P||ST).focus||[]).filter(g=>FOCUS.includes(g));
 const vg2Of=n=>{const a=vgOf(n);return [...new Set(musOf(n)[1].map(m=>VG[m]).filter(Boolean))].filter(x=>!a.includes(x))}; // 보조 자극 부위는 0.5세트로 세요
 function vgTarget(P){const [lo,hi]=ROUTINE_RULES.sets[expOf(P)],o={};VG_BIG.forEach(g=>o[g]=[lo,hi]);VG_SMALL.forEach(g=>o[g]=[Math.round(lo*RT_RULES.smallRatio),Math.round(hi*RT_RULES.smallRatio)]);return o}
 /* 운동 하나의 처방: 세트·반복·RIR·휴식 */
@@ -132,19 +138,25 @@ function rtTemplate(P){
     const tests=[x=>diffOf(x)<=dmax&&(heavy<hmax||fatOf(x)<4),x=>diffOf(x)<=dmax+1&&(heavy<hmax||fatOf(x)<4),x=>diffOf(x)<=dmax+1];
     for(const t of tests){const f=c.filter(t);if(!f.length)continue;const tn=x=>TIER_N[tierOf(x)]??4,t0=tn(f[0]);return f.find(x=>SL[sl].includes(x)&&tn(x)===t0&&injOf(x,painL)==='')||f[0]}return null}; // 같은 티어 안에서는 △ 없는 운동을 먼저
   const d={};[0,1,2,3,4,5,6].forEach(g=>{d[g]={f:'',m:'',i:[],p:{}}});
-  const days=Object.keys(WEEK[n]).map(Number);
+  const days=Object.keys(WEEK[n]).map(Number),fo=focusOf(P),isF=x=>vgOf(x).some(v=>fo.includes(v));
   days.forEach(g=>{
-    const [title,slots]=DT[WEEK[n][g]],used=[],p={};
-    for(const sl of slots){if(used.length>=cnt)break;const pick=pickFor(sl,used);if(pick){used.push(pick);p[pick]=rxFor(pick,P)}}
-    used.sort((a,b)=>fatOf(b)-fatOf(a)); // 피로도가 큰 운동부터 (같으면 슬롯 순서대로)
-    while(used.length>2&&(dayTime(used,p)>budget||dayFat(used,p,P)>R.fatCap)){const x=used.pop();delete p[x]} // 시간이나 하루 피로도가 넘치면 뒤쪽(작은) 운동부터 빼요
+    const [title,slots]=DT[WEEK[n][g]],used=[],p={},by={};
+    for(const sl of slots){if(used.length>=cnt)break;const pick=pickFor(sl,used);if(pick){used.push(pick);p[pick]=rxFor(pick,P);by[sl]=pick}}
+    /* 중점 부위: 이 날 템플릿이 다루는 중점 부위마다 그 부위 운동을 하나씩 더 넣어요 (같은 부위 다른 각도) */
+    const core=used.slice(0,Math.min(4,cnt)),extra=[];
+    fo.forEach(v=>{if(!slots.some(s=>vgOf(SL[s][0]).includes(v)))return;for(const s of FOCUS_SL[v]){const pick=pickFor(s,used);if(pick&&vgOf(pick).includes(v)){used.push(pick);p[pick]=rxFor(pick,P);extra.push(pick);break}}});
+    const ord=x=>fatOf(x)+(isF(x)?1:0);
+    used.sort((a,b)=>ord(b)-ord(a)); // 피로도가 큰 운동부터 (같으면 슬롯 순서대로). 중점 부위 운동은 한 단계 앞으로
+    /* 시간이나 하루 피로도가 넘치면 뒤쪽(작은) 운동부터 빼요. 중점 부위가 있으면 기본 동작(앞 슬롯 4개)과 중점 부위 운동은 남기고, 그래도 넘치면 더 넣은 운동을 빼요 */
+    const drop=()=>{if(fo.length){const c=used.filter(x=>!core.includes(x)&&!extra.includes(x)&&!isF(x)),e=extra.filter(x=>used.includes(x));const x=c.length?c[c.length-1]:e.length?e[e.length-1]:null;if(x){used.splice(used.indexOf(x),1);return x}}return used.pop()};
+    while(used.length>2&&(dayTime(used,p)>budget||dayFat(used,p,P)>R.fatCap))delete p[drop()];
     d[g]={f:title,m:'',i:used,p};
   });
-  /* 부위별 주간 목표(범위 아래쪽~가운데)에 모자란 만큼 세트를 더해요. 시간 안에서, 운동당 최대 세트까지만 */
-  const tgt=vgTarget(P),aim=g=>Math.round((tgt[g][0]+tgt[g][1])/2);
+  /* 부위별 주간 목표(범위 가운데, 중점 부위는 범위 위쪽 끝)에 모자란 만큼 세트를 더해요. 시간 안에서, 운동당 최대 세트까지만 */
+  const tgt=vgTarget(P),aim=g=>fo.includes(g)?tgt[g][1]:Math.round((tgt[g][0]+tgt[g][1])/2);
   const r={auto:1,d};
   for(let guard=0;guard<200;guard++){
-    const v=weekVol(r),need=Object.keys(tgt).filter(g=>v[g]<aim(g)).sort((a,b)=>(v[a]/aim(a))-(v[b]/aim(b)));
+    const v=weekVol(r),need=Object.keys(tgt).filter(g=>v[g]<aim(g)).sort((a,b)=>fo.includes(b)-fo.includes(a)||(v[a]/aim(a))-(v[b]/aim(b))); // 중점 부위가 시간을 먼저 써요
     let done=false;
     for(const g of need){
       const cand=[];days.forEach(dg=>d[dg].i.forEach(nm=>{const x=d[dg].p[nm];if(vgOf(nm).includes(g)&&!x.c&&x.s<R.maxSets[kindOf(nm)]&&dayTime(d[dg].i,d[dg].p)+x.rest+R.setWork<=budget&&dayFat(d[dg].i,d[dg].p,P)+fatOf(nm)*fatMulOf(P)<=R.fatCap&&!vgOf(nm).some(o=>o!==g&&v[o]>=tgt[o][1]*1.25))cand.push([dg,nm,x])}));
