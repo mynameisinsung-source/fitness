@@ -35,7 +35,8 @@ rtauto:(p,b)=>{if(!armed(b,'한 번 더 누르면 바꿔요'))return;
 rtold:(p,b)=>{if(!armed(b,'한 번 더 누르면 되돌려요'))return;rtSave(rtOld());render();toast('예전 루틴으로 되돌렸어요')},
 start:p=>startSession(+p),
 resume:()=>{if(SS&&SS.fin)go('review');else go('sess')},
-exg:p=>{EXG=p;render()},
+exg:p=>{EXG=p;EXS='';render()},
+exs:p=>{EXS=p==='전체'?'':p;render()},
 detail:p=>go('detail',{n:p}),
 addplan:p=>{
   if(SS&&!SS.fin){if(!SS.ex.some(x=>x.n===p))SS.ex.push(mkEx(p,SS.date));saveSS()}
