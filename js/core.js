@@ -17,7 +17,7 @@ const sv=(k,v)=>{try{if(typeof syncStamp==='function')syncStamp(k,v);localStorag
 const armed=(b,t)=>b.dataset.arm==='1'||(b.dataset.arm='1',b.textContent=t,false);
 let tT=0;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('show'),2000)}
-const APP_VERSION='2.22.0';
+const APP_VERSION='2.23.0';
 const K_KEY='gemini-api-key';
 const K_THEME='workout-theme';
 const ps=p=>document.documentElement.dataset.theme==='light'?p.replace('pose/','pose-light/'):p;
@@ -39,7 +39,7 @@ const EQ_ALL=['덤벨','바벨','스미스 머신','케이블','벤치','풀업 
 const AL0={plan:true,planTime:'07:00',rest:true,awake:true};
 let logs=ld(K_LOG,[]);if(!Array.isArray(logs))logs=[];
 try{if(logs.length&&!localStorage.getItem('workout-onboarded'))localStorage.setItem('workout-onboarded','1')}catch(e){}
-let ST=Object.assign({name:'인성',height:'',weight:'',goal:'근육 증가',mins:60,perWeek:4,place:'헬스장',equip:EQ_ALL.slice(),todayEquip:null,dislike:'',restSec:90,targets:{},extra:null,age:'',sex:'',exp:'',intensity:'',pain:[],focus:[],prof:0},ld(K_ST,{}));
+let ST=Object.assign({name:'인성',height:'',weight:'',goal:'근육 증가',mins:60,perWeek:4,place:'헬스장',equip:EQ_ALL.slice(),todayEquip:null,dislike:'',restSec:90,targets:{},extra:null,age:'',sex:'',exp:'',intensity:'',pain:[],prof:0},ld(K_ST,{}));
 ST.al=Object.assign({},AL0,ST.al||{});
 let RV=ld(K_RV,{});
 let SS=ld(K_SS,null);

@@ -148,21 +148,31 @@ function rtAddHtml(){
 function rtMut(f){const r=rtEdit();f(r.d[RTG],r);rtSave(r);render()}
 
 /* ===== 운동 목록·상세 ===== */
-let EXG='전체',EXQ='';
+let EXG='전체',EXS='',EXQ='';
+/* 부위 안 세부 카테고리: 사전의 세부 부위(직접 추가한 운동은 c.p)에 맞는 칸에 들어가요. 한 운동이 여러 칸에 걸칠 수 있어요 */
+const exSub=c=>(EXI[c.n]||{}).sub||c.p||'';
+const EX_SUB={'가슴':[['윗가슴',/윗/],['가슴 전체',/전체/],['아랫가슴',/아랫/]],
+'등':[['광배',/광배/],['등 두께',/두께/],['허리',/척추/]],
+'어깨':[['앞어깨',/앞/],['옆어깨',/옆/],['뒤어깨',/뒤/],['승모근',/승모/]],
+'팔':[['이두',/이두|상완근/],['삼두',/삼두/],['전완',/전완/]],
+'하체':[['허벅지 앞',/허벅지 앞/],['햄스트링',/햄스트링/],['엉덩이',/엉덩이/],['허벅지 안쪽',/내전근/],['종아리',/종아리/]],
+'복근':[['복근',/복근/],['옆구리',/옆구리/]]};
+const exSubs=()=>(EX_SUB[EXG]||[]).filter(([,re])=>Object.values(CAT).some(c=>c.g===EXG&&re.test(exSub(c))));
 function exList(){
-  const q=EXQ.trim().toLowerCase();
-  const match=c=>(EXG==='전체'||c.g===EXG)&&(!q||c.n.toLowerCase().includes(q));
+  const q=EXQ.trim().toLowerCase(),sre=(exSubs().find(x=>x[0]===EXS)||[])[1];
+  const match=c=>(EXG==='전체'||c.g===EXG)&&(!sre||sre.test(exSub(c)))&&(!q||c.n.toLowerCase().includes(q));
   const all=Object.values(CAT).filter(match);
   if(!all.length)return '<div class="card mu">조건에 맞는 운동이 없어요.</div>';
   const rec=planNames(VD).map(n=>CAT[n]).filter(c=>c&&match(c)),rs=new Set(rec.map(c=>c.n));
   const rest=all.filter(c=>!rs.has(c.n)).sort((a,b)=>logCount(b.n)-logCount(a.n)||a.n.localeCompare(b.n,'ko'));
-  const row=c=>`<button class="item" data-a="detail" data-p="${esc(c.n)}">${thumb(c.n)}<div class="sp"><b>${esc(c.n)}</b><div class="mu">${esc(c.p)} · ${esc(eqLabel(c.n))}</div></div>${ic('chev')}</button>`;
+  const row=c=>`<button class="item" data-a="detail" data-p="${esc(c.n)}">${thumb(c.n)}<div class="sp"><b>${esc(c.n)}</b><div class="mu">${esc(exSub(c))} · ${esc(eqLabel(c.n))}</div></div>${ic('chev')}</button>`;
   return (rec.length?sec(`${DAYS[VD]}요일 루틴 운동`)+rec.map(row).join(''):'')+(rest.length?sec('전체 운동')+rest.map(row).join(''):'');
 }
 function vEx(){
   return hdr('운동 목록',`<button class="btn sm" data-a="cnew">+ 운동 추가</button>`)+`
 <input id="exq" data-i="exq" placeholder="운동 검색하기" value="${esc(EXQ)}" autocomplete="off">
-<div class="chips" style="margin-top:10px">${['전체',...groups()].map(g=>`<button class="chip ${g===EXG?'on':''}" data-a="exg" data-p="${g}">${g}</button>`).join('')}</div>
+<div class="chips one" style="margin-top:10px">${['전체',...groups()].map(g=>`<button class="chip ${g===EXG?'on':''}" data-a="exg" data-p="${g}">${g}</button>`).join('')}</div>
+${exSubs().length?`<div class="chips one sub" style="margin-top:8px">${[['전체'],...exSubs()].map(([s])=>`<button class="chip ${s===(EXS||'전체')?'on':''}" data-a="exs" data-p="${s}">${s}</button>`).join('')}</div>`:''}
 <div id="exl">${exList()}</div>`;
 }
 function vDetail(p){
@@ -325,7 +335,7 @@ function vSub(){
 `<div class="card w"><b>${esc(e.n)}</b>을(를) 지금 할 수 없나요?<div class="mu">사용 가능한 기구로 할 수 있는 같은 부위 운동을 골라봤어요.</div></div>
 ${sec('현재 사용 가능한 기구')}<div class="chips">${eqNow().map(k=>`<span class="chip on">${esc(k)}</span>`).join('')||'<span class="mu">선택된 기구가 없어요 (맨몸 운동만 가능)</span>'}<button class="chip" data-a="toenv">기구 변경</button></div>
 ${sec('추천 대체 운동')}
-${cs.length?cs.map((c,i)=>`<button class="item" style="${i===SUBSEL?'border-color:var(--ac);background:var(--acs)':''}" data-a="subsel" data-p="${i}"><span class="num">${i+1}</span>${thumb(c.n)}<div class="sp"><b>${esc(c.n)}</b>${i===0?'<span class="tag" style="margin-left:6px">추천</span>':''}<div class="mu">${esc(c.p)} · ${esc(eqLabel(c.n))}</div></div></button>`).join('')+`<button class="btn" data-a="subok">이 운동으로 변경하기</button>`
+${cs.length?cs.map((c,i)=>`<button class="item" style="${i===SUBSEL?'border-color:var(--ac);background:var(--acs)':''}" data-a="subsel" data-p="${i}"><span class="num">${i+1}</span>${thumb(c.n)}<div class="sp"><b>${esc(c.n)}</b>${i===0?'<span class="tag" style="margin-left:6px">추천</span>':''}<div class="mu">${esc(exSub(c))} · ${esc(eqLabel(c.n))}</div></div></button>`).join('')+`<button class="btn" data-a="subok">이 운동으로 변경하기</button>`
 :`<div class="card mu">사용 가능한 기구로 할 수 있는 같은 부위 운동이 없어요. 운동 환경에서 기구를 확인해보세요.</div><button class="btn sub" data-a="toenv">운동 환경 열기</button>`}`;
 }
 
