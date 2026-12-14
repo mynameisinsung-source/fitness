@@ -28,6 +28,8 @@ rtmv:p=>{const [i,dl]=p.split('|').map(Number);rtMut(d=>{const j=i+dl;if(j<0||j>
 rtdel:p=>{const n=rtDay(RTG).i[+p];rtMut(d=>{d.i.splice(+p,1)});toast(n+' 뺐어요')},
 rtrest:(p,b)=>{if(!armed(b,'한 번 더 누르면 쉬는 날로'))return;rtMut(d=>{d.i=[];d.f=''});toast(DAYS[RTG]+'요일을 쉬는 날로 바꿨어요')},
 rtadd:()=>{RTQ='';openSheet(rtAddHtml())},
+rtgr:p=>{RTGR=p;RTS='';openSheet(rtAddHtml())},
+rts:p=>{RTS=p==='전체'?'':p;openSheet(rtAddHtml())},
 rtpick:p=>{rtMut(d=>{if(!d.i.includes(p))d.i.push(p);if(!d.f)d.f=DAYS[RTG]+'요일 운동'});openSheet(rtAddHtml());toast(p+' 넣었어요')},
 rtauto:(p,b)=>{if(!armed(b,'한 번 더 누르면 바꿔요'))return;
   if(logsLegacy())rtSave(rtTemplate());else{ST.rt=null;saveST();buildCat();planNotifSync()}
