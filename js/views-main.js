@@ -110,7 +110,7 @@ ${rec.length?rec.map(x=>`<div class="item">${thumb(x.ex,'s')}<div class="sp"><b>
 }
 
 /* ===== 루틴 편집 ===== */
-let RTG=new Date().getDay(),RTQ='';
+let RTG=new Date().getDay(),RTQ='',RTGR='전체',RTS='';
 function rtBasis(){const P=ST;return `주 ${esc(P.perWeek||3)}회 · ${esc(P.mins||60)}분 · ${esc(P.place||'헬스장')}${focusOf(P).length?' · 중점: '+esc(focusOf(P).join(', ')):''}${(P.pain||[]).length?' · 조심할 부위: '+esc(P.pain.join(', ')):''}`}
 function vRted(p){
   if(p.g!=null){RTG=+p.g;p.g=null}
@@ -138,10 +138,13 @@ function rtVolCard(r){
 }
 function rtAddHtml(){
   const L=rtDay(RTG).i,q=RTQ.trim().toLowerCase(),eq=ST.equip||EQ_ALL;
-  const all=Object.values(CAT).filter(c=>!L.includes(c.n)&&(!q||c.n.toLowerCase().includes(q)));
+  const sre=(exSubs(RTGR).find(x=>x[0]===RTS)||[])[1];
+  const all=Object.values(CAT).filter(c=>!L.includes(c.n)&&(RTGR==='전체'||(c.g||'기타')===RTGR)&&(!sre||sre.test(exSub(c)))&&(!q||c.n.toLowerCase().includes(q)));
   const gs=['가슴','등','어깨','팔','복근','하체','기타'];
   const list=gs.map(gr=>{const a=all.filter(c=>(c.g||'기타')===gr).sort((x,y)=>(okEq(y.n,eq)-okEq(x.n,eq))||(TIER_N[tierOf(x.n)]??4)-(TIER_N[tierOf(y.n)]??4)||x.n.localeCompare(y.n,'ko'));return a.length?`<div class="mu" style="margin:12px 0 4px;font-weight:700">${gr}</div>`+a.map(c=>`<button class="item" data-a="rtpick" data-p="${esc(c.n)}">${thumb(c.n,'s')}<div class="sp"><b>${esc(c.n)}</b><div class="mu" style="font-size:12px">${EXI[c.n]?esc(EXI[c.n].tier+'티어 · '+EXI[c.n].diff+'급 · 피로도 '+fatLv(EXI[c.n].fat)+' · '):''}${esc(eqLabel(c.n)||'맨몸')}${okEq(c.n,eq)?'':' · 가진 기구로 어려워요'}${injOf(c.n,ST.pain)==='X'?' · 아픈 부위에 무리':''}</div></div>＋</button>`).join(''):''}).join('');
   return `<div class="h2">${DAYS[RTG]}요일에 운동 넣기</div><input id="rtq" data-i="rtq" value="${esc(RTQ)}" placeholder="운동 이름 검색" autocomplete="off" style="margin-top:10px">
+<div class="chips one" style="margin-top:10px">${['전체',...groups()].map(g=>`<button class="chip ${g===RTGR?'on':''}" data-a="rtgr" data-p="${g}">${g}</button>`).join('')}</div>
+${exSubs(RTGR).length?`<div class="chips one sub" style="margin-top:8px">${[['전체'],...exSubs(RTGR)].map(([s])=>`<button class="chip ${s===(RTS||'전체')?'on':''}" data-a="rts" data-p="${s}">${s}</button>`).join('')}</div>`:''}
 <div id="rtql">${list||'<div class="mu" style="padding:10px 0">맞는 운동이 없어요. 루틴 탭 \'운동 목록\'의 \'+ 운동 추가\'로 새 운동을 만들 수 있어요.</div>'}</div>
 <button class="btn ghost" data-a="shx">닫기</button>`;
 }
@@ -157,7 +160,7 @@ const EX_SUB={'가슴':[['윗가슴',/윗/],['가슴 전체',/전체/],['아랫�
 '팔':[['이두',/이두|상완근/],['삼두',/삼두/],['전완',/전완/]],
 '하체':[['허벅지 앞',/허벅지 앞/],['햄스트링',/햄스트링/],['엉덩이',/엉덩이/],['허벅지 안쪽',/내전근/],['종아리',/종아리/]],
 '복근':[['복근',/복근/],['옆구리',/옆구리/]]};
-const exSubs=()=>(EX_SUB[EXG]||[]).filter(([,re])=>Object.values(CAT).some(c=>c.g===EXG&&re.test(exSub(c))));
+const exSubs=(g=EXG)=>(EX_SUB[g]||[]).filter(([,re])=>Object.values(CAT).some(c=>c.g===g&&re.test(exSub(c))));
 function exList(){
   const q=EXQ.trim().toLowerCase(),sre=(exSubs().find(x=>x[0]===EXS)||[])[1];
   const match=c=>(EXG==='전체'||c.g===EXG)&&(!sre||sre.test(exSub(c)))&&(!q||c.n.toLowerCase().includes(q));
