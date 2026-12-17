@@ -215,10 +215,10 @@ async function initAuth0(){
 const BKROW=`<button class="lrow" data-a="bak"><span class="sp">백업 / 불러오기</span>${ic('chev')}</button>`;
 const ago=t=>{if(!t)return '아직 안 함';const m=Math.round((Date.now()-t)/60000);return m<1?'방금 전':m<60?m+'분 전':m<1440?Math.round(m/60)+'시간 전':Math.round(m/1440)+'일 전'};
 function syncCard(){
-  if(!AUTH)return `<div class="card"><b>구글 계정 동기화</b><div class="mu" style="margin-top:2px">로그인하면 기록·피드백·설정이 구글 계정에 저장돼서, 휴대폰과 PC에서 같은 기록을 보고, 앱을 다시 깔아도 그대로 돌아와요.</div><button class="btn gbtn" data-a="gsignin">${GLOGO}Google로 로그인</button><div style="border-top:1px solid var(--bd)">${BKROW}</div></div>`;
+  if(!AUTH)return `<div class="card"><b>구글 계정 동기화</b><div class="mu" style="margin-top:0">로그인하면 기록·피드백·설정이 구글 계정에 저장돼서, 휴대폰과 PC에서 같은 기록을 보고, 앱을 다시 깔아도 그대로 돌아와요.</div><button class="btn gbtn" data-a="gsignin">${GLOGO}Google로 로그인</button><div style="border-top:1px solid var(--bd)">${BKROW}</div></div>`;
   return `<div class="card"><div class="row"><div class="sp"><b>구글 계정 동기화</b><div class="mu">${esc(AUTH.email)}</div><div class="mu">마지막 동기화: ${ago(SYNC.at)}${SYNCING?' · 동기화 중…':''}</div>${SYNC.err?`<div class="mu" style="color:var(--wn)">${esc(SYNC.err)}</div>`:''}</div>
 <button class="ib" data-a="gsync" aria-label="지금 동기화"${SYNCING?' disabled':''}>${ic('sync')}</button></div>
-<div style="margin-top:6px;border-top:1px solid var(--bd)">${BKROW}<button class="lrow" data-a="gsignout"><span class="sp">로그아웃</span></button><button class="lrow" data-a="gdelacct"><span class="sp" style="color:var(--wn)">계정 삭제(탈퇴)</span></button></div></div>`;
+<div style="margin-top:8px;border-top:1px solid var(--bd)">${BKROW}<button class="lrow" data-a="gsignout"><span class="sp">로그아웃</span></button><button class="lrow" data-a="gdelacct"><span class="sp" style="color:var(--wn)">계정 삭제(탈퇴)</span></button></div></div>`;
 }
 
 /* ===== 앱 전용: Gemini 질문 · 파일 저장 ===== */
