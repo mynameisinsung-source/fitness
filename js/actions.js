@@ -183,8 +183,8 @@ consenton:()=>{try{localStorage.setItem(K_CONSENT,'2')}catch(e){}closeSheet();AC
 consentoff:()=>{try{localStorage.removeItem(K_CONSENT)}catch(e){}render();toast('동의를 철회했어요. 다음 질문 때 다시 물어볼게요')},
 termsgo:()=>{closeSheet();go('terms')},
 gdelacct:()=>{if(!AUTH)return;openSheet(`<div class="h2">계정을 삭제할까요?</div>
-<div class="mu" style="margin-top:8px;line-height:1.6">${esc(AUTH.email)} 계정과 클라우드에 저장된 <b>운동 기록·피드백·설정·몸무게</b>가 모두 지워지고 되돌릴 수 없어요.<br>이 기기 안의 기록은 남아 있어요. 기기 기록까지 지우려면 앱을 삭제하거나 앱 데이터를 지워주세요.<br>보안을 위해 구글 로그인을 한 번 더 요청할 수 있어요.</div>
-<button class="btn" style="background:var(--wn);margin-top:14px" data-a="gdelgo">계정과 클라우드 기록 삭제</button><button class="btn ghost" data-a="shx">취소</button>`)},
+<div class="mu" style="margin-top:8px;line-height:1.5">${esc(AUTH.email)} 계정과 클라우드에 저장된 <b>운동 기록·피드백·설정·몸무게</b>가 모두 지워지고 되돌릴 수 없어요.<br>이 기기 안의 기록은 남아 있어요. 기기 기록까지 지우려면 앱을 삭제하거나 앱 데이터를 지워주세요.<br>보안을 위해 구글 로그인을 한 번 더 요청할 수 있어요.</div>
+<button class="btn" style="background:var(--wn);margin-top:16px" data-a="gdelgo">계정과 클라우드 기록 삭제</button><button class="btn ghost" data-a="shx">취소</button>`)},
 gdelgo:async(p,b)=>{
   const P=FB();if(!P||!AUTH||!P.deleteAccount){toast('계정 삭제 기능을 불러오지 못했어요. 인터넷 연결을 확인해주세요');return}
   b.disabled=true;b.textContent='삭제하는 중…';
